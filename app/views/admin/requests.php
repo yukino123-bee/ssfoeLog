@@ -9,7 +9,7 @@
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
         <!-- Search -->
         <div class="space-y-2">
-            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Search Database</label>
+            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Search applications</label>
             <div class="relative group">
                 <i class="fas fa-search absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-rose-500 transition-colors"></i>
                 <input type="text" id="searchInput" placeholder="Name, email..." class="w-full rounded-lg border border-gray-100 bg-white/50 pl-12 pr-5 py-4 text-sm text-gray-900 placeholder:text-gray-300 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 transition-all outline-none shadow-sm" onkeyup="filterTable()">
@@ -18,7 +18,7 @@
 
         <!-- Program -->
         <div class="space-y-2">
-            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Filter Program</label>
+            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Program</label>
             <div class="relative">
                 <select id="typeFilter" class="w-full appearance-none rounded-lg border border-gray-100 bg-white/50 pl-6 pr-10 py-4 text-sm text-gray-900 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 transition-all outline-none shadow-sm" onchange="filterTable()">
                     <option value="">All Programs</option>
@@ -58,10 +58,10 @@
             <thead>
                 <tr class="bg-gray-50/50 border-b border-gray-100">
                     <th class="text-left py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Applicant Details</th>
-                    <th class="text-left py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Program Type</th>
+                    <th class="text-left py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Program</th>
                     <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Current Status</th>
-                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Submission Date</th>
-                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Management</th>
+                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Date submitted</th>
+                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
@@ -77,7 +77,7 @@
                         $statusColor = $statusColors[$request['status']] ?? 'bg-gray-50 text-gray-600 ring-gray-200';
                 ?>
                 <tr class="group hover:bg-gray-50/50 transition-all duration-300" data-search="<?php echo strtolower($request['fullname'] . ' ' . $request['email']); ?>" data-type="<?php echo htmlspecialchars($request['request_type'] ?? ''); ?>" data-status="<?php echo htmlspecialchars($request['status'] ?? ''); ?>">
-                    <td class="py-4 px-6">
+                    <td class="py-4 px-6" data-label="Applicant">
                         <div class="flex items-center gap-3">
                             <div class="h-9 w-9 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center text-gray-500 font-bold text-xs shadow-inner">
                                 <?php echo strtoupper(substr($request['fullname'], 0, 1)); ?>
@@ -88,28 +88,28 @@
                             </div>
                         </div>
                     </td>
-                    <td class="py-4 px-6">
+                    <td class="py-4 px-6" data-label="Program">
                         <span class="inline-flex items-center gap-1.5 capitalize rounded-xl bg-gray-100/80 px-3 py-1.5 text-[11px] font-bold text-gray-600 ring-1 ring-inset ring-gray-200/50">
                             <span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>
                             <?php echo htmlspecialchars($request['request_type'] ?? ''); ?>
                         </span>
                     </td>
-                    <td class="text-center py-4 px-6">
+                    <td class="text-center py-4 px-6" data-label="Status">
                         <span class="<?php echo $statusColor; ?> inline-flex px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ring-1 shadow-sm">
                             <?php echo htmlspecialchars($request['status'] === 'completed' ? 'reviewed' : ($request['status'] ?? '')); ?>
                         </span>
                     </td>
-                    <td class="text-center py-4 px-6">
+                    <td class="text-center py-4 px-6" data-label="Submitted">
                         <span class="text-gray-500 font-semibold tabular-nums text-xs">
                             <?php echo date('M d, Y', strtotime($request['created_at'] ?? 'now')); ?>
                         </span>
                     </td>
-                    <td class="text-center py-4 px-6">
+                    <td class="text-center py-4 px-6 row-actions">
                         <div class="flex items-center justify-center gap-3">
                             <a href="<?php echo base_url('admin/requests/view?id=' . $request['id']); ?>" class="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm" title="Review">
                                 <i class="fas fa-eye text-xs"></i>
                             </a>
-                            <button type="button" onclick="quickApprove(<?php echo (int)$request['id']; ?>)" class="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Quick Approve">
+                            <button type="button" onclick="quickApprove(<?php echo (int)$request['id']; ?>)" class="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Review &amp; approve">
                                 <i class="fas fa-check text-xs"></i>
                             </button>
                         </div>
@@ -151,10 +151,8 @@
     }
 
     function quickApprove(id) {
-        if (confirm('Approve this application?')) {
-            alert('Application approved!');
-            location.href = '<?php echo base_url('admin/requests/view?id='); ?>' + id;
-        }
+        // Opens the review page; status is only changed from the Action Panel there.
+        location.href = '<?php echo base_url('admin/requests/view?id='); ?>' + id;
     }
 
     function exportData() {

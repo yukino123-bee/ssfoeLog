@@ -37,7 +37,7 @@ class AuditLog {
             return false;
         }
 
-        $stmt->bind_param('issis s', $user_id, $action, $resource_type, $resource_id, $details, $ip_address);
+        $stmt->bind_param('ississ', $user_id, $action, $resource_type, $resource_id, $details, $ip_address);
         
         if (!$stmt->execute()) {
             error_log('AuditLog::log execute failed: ' . $stmt->error);
@@ -216,5 +216,55 @@ class AuditLog {
         $stmt = $this->db->prepare("DELETE FROM audit_logs WHERE created_at < ?");
         $stmt->bind_param('s', $date);
         return $stmt->execute();
+    }
+
+    /**
+     * Filtered, paged list for the Account Security page.
+     *
+     * @param string[] $actions Action names to include (empty = all)
+     * @return array{rows: array, total: int}
+     */
+    public function search(array $actions, string $from, string $to, int $limit, int $offset): array {
+        $where = [];
+        $types = '';
+        $params = [];
+
+        if ($actions) {
+            $where[] = 'a.action IN (' . implode(',', array_fill(0, count($actions), '?')) . ')';
+            $types .= str_repeat('s', count($actions));
+            array_push($params, ...$actions);
+        }
+        if ($from !== '') {
+            $where[] = 'a.created_at >= ?';
+            $types .= 's';
+            $params[] = $from . ' 00:00:00';
+        }
+        if ($to !== '') {
+            $where[] = 'a.created_at <= ?';
+            $types .= 's';
+            $params[] = $to . ' 23:59:59';
+        }
+        $clause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+        $count = $this->db->prepare("SELECT COUNT(*) FROM audit_logs a $clause");
+        if ($params) {
+            $count->bind_param($types, ...$params);
+        }
+        $count->execute();
+        $count->bind_result($total);
+        $count->fetch();
+        $count->close();
+
+        $stmt = $this->db->prepare(
+            "SELECT a.id, a.user_id, a.action, a.resource_type, a.resource_id, a.details, a.ip_address, a.created_at, u.fullname
+             FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
+             $clause ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?"
+        );
+        $bindTypes = $types . 'ii';
+        $bindParams = array_merge($params, [$limit, $offset]);
+        $stmt->bind_param($bindTypes, ...$bindParams);
+        $stmt->execute();
+
+        return ['rows' => $stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'total' => (int) $total];
     }
 }

@@ -8,9 +8,9 @@
 -- Drop existing database if needed (uncomment to use)
 -- DROP DATABASE IF EXISTS communifund_assistance;
 
--- Create the database
-CREATE DATABASE IF NOT EXISTS communifund_assistance;
-USE communifund_assistance;
+-- Optional database initialization (uncomment or run against target database):
+-- CREATE DATABASE IF NOT EXISTS comunifund;
+-- USE comunifund;
 
 -- ============================================================================
 -- SECTION 1: CORE TABLES
@@ -27,9 +27,26 @@ CREATE TABLE IF NOT EXISTS users (
     address TEXT NULL,
     profile_image VARCHAR(255) DEFAULT 'public/assets/img/default-avatar.png',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_login_at DATETIME NULL,
+    last_login_ip VARCHAR(45) NULL,
     INDEX idx_email (email),
     INDEX idx_role (role)
 );
+
+-- Browsers an administrator approved for sign-in without a code (30 days)
+CREATE TABLE IF NOT EXISTS admin_trusted_devices (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    label VARCHAR(255) NULL,
+    ip_address VARCHAR(45) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    expires_at DATETIME NOT NULL,
+    UNIQUE KEY uq_token (token_hash),
+    INDEX idx_user (user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
 
@@ -221,24 +238,23 @@ CREATE TABLE IF NOT EXISTS admin_info (
     INDEX idx_user (user_id)
 );
 
--- Audit Logs Table (Track all admin actions)
+-- Audit Logs Table (Track all security-sensitive operations)
 CREATE TABLE IF NOT EXISTS audit_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    admin_id INT NOT NULL,
-    entity_type VARCHAR(50) COMMENT 'requests, users, programs, etc.',
-    entity_id INT,
-    action VARCHAR(50) COMMENT 'create, update, delete, approve, reject',
-    old_values JSON,
-    new_values JSON,
-    remarks TEXT,
-    ip_address VARCHAR(45),
-    user_agent TEXT,
+    user_id INT DEFAULT NULL,
+    action VARCHAR(100) NOT NULL,
+    resource_type VARCHAR(50) NOT NULL,
+    resource_id INT DEFAULT NULL,
+    details JSON,
+    ip_address VARCHAR(45) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE CASCADE,
-    INDEX idx_admin (admin_id),
-    INDEX idx_entity (entity_type, entity_id),
-    INDEX idx_created (created_at DESC)
-);
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_user_id (user_id),
+    INDEX idx_action (action),
+    INDEX idx_resource (resource_type, resource_id),
+    INDEX idx_created (created_at),
+    INDEX idx_ip_address (ip_address)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Program Stats Cache Table (For faster dashboard queries)
 CREATE TABLE IF NOT EXISTS program_stats (
@@ -321,8 +337,50 @@ CREATE TABLE IF NOT EXISTS inquiries (
     INDEX idx_is_read (is_read)
 );
 
+CREATE TABLE IF NOT EXISTS client_apply_access (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    fullname VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    mobile_number VARCHAR(20) NULL,
+    referral_code VARCHAR(32) NOT NULL UNIQUE,
+    access_pin VARCHAR(12) NULL,
+    status ENUM('pending','approved','rejected') DEFAULT 'pending',
+    admin_note TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_email (email),
+    INDEX idx_mobile (mobile_number),
+    INDEX idx_status (status)
+);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    is_read TINYINT(1) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS otp_verifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    target VARCHAR(255) NOT NULL,
+    channel ENUM('sms', 'email') NOT NULL,
+    network VARCHAR(50) NULL,
+    otp_hash VARCHAR(255) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    attempts INT DEFAULT 0,
+    is_verified TINYINT(1) DEFAULT 0,
+    ip_address VARCHAR(45) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_target (target),
+    INDEX idx_ip (ip_address),
+    INDEX idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ============================================================================
 -- VERIFICATION QUERY
 -- ============================================================================
 SHOW TABLES;
-SELECT COUNT(*) as total_tables FROM information_schema.tables WHERE table_schema = 'communifund_assistance';
+SELECT COUNT(*) as total_tables FROM information_schema.tables WHERE table_schema = DATABASE();

@@ -3,9 +3,7 @@
             <!-- Logo & About -->
             <div class="space-y-6">
                 <div class="flex items-center space-x-4">
-                    <div class="w-11 h-11 bg-rose-50 rounded-2xl flex items-center justify-center text-rose-500 text-xl shadow-sm">
-                        <i class="fas fa-hand-holding-heart"></i>
-                    </div>
+                    <?php $logo_variant = 'light'; include APP_PATH . '/views/components/logo.php'; ?>
                     <div class="leading-none text-left">
                         <span class="text-xl font-black tracking-tighter text-white block">Communifund</span>
                         <span class="text-[13px] font-bold text-gray-400 tracking-tight -mt-1 block">Assistance</span>
@@ -37,7 +35,7 @@
                     <li><a href="<?php echo base_url('client/dashboard'); ?>" class="hover:text-optimum-red transition-colors">Programs</a></li>
                     <li><a href="#services" class="hover:text-optimum-red transition-colors">Process</a></li>
 
-                    <li><a href="#contact" class="hover:text-optimum-red transition-colors">Contact us</a></li>
+                    <li><a href="<?php echo base_url('client/contact'); ?>" class="hover:text-optimum-red transition-colors">Contact us</a></li>
                 </ul>
             </div>
 

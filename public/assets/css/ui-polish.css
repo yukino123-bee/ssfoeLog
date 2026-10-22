@@ -1,0 +1,76 @@
+/* ui-polish.css - loaded last. Accessibility and responsive refinements only;
+   colors, fonts and the red/dark theme are defined elsewhere and unchanged. */
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { text-rendering: optimizeLegibility; }
+
+/* Visible keyboard focus in the brand red (mouse clicks are unaffected). */
+:focus-visible {
+    outline: 2px solid #d32f2f;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+
+/* Disabled controls should look disabled. */
+button:disabled, input:disabled, select:disabled, textarea:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+}
+
+/* Tactile press feedback on buttons. */
+button:not(:disabled):active, a.btn:active { transform: translateY(1px); }
+
+/* Aligned digits for stats and tables. */
+table, .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* Thin, unobtrusive scrollbars. */
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+
+/* Client pages: keep content clear of the fixed mobile bottom bar. */
+@media (max-width: 1023px) {
+    body:has(#client-mobile-toggle) { padding-bottom: 4.5rem; }
+}
+
+/* Admin requests table: stack rows as cards on phones. */
+@media (max-width: 767px) {
+    /* responsive.css forces table { min-width: 800px } below 1024px; cards don't need it. */
+    #applicationsTable { min-width: 0; }
+    #applicationsTable thead { display: none; }
+    #applicationsTable, #applicationsTable tbody { display: block; width: 100%; }
+    #applicationsTable tbody tr[data-search] {
+        display: block;
+        padding: .5rem 0;
+        border-bottom: 8px solid #f1f5f9;
+    }
+    #applicationsTable tbody tr[data-search] td {
+        display: grid;
+        grid-template-columns: 6rem minmax(0, 1fr);
+        align-items: center;
+        gap: .75rem;
+        padding: .5rem 1rem;
+        text-align: left;
+    }
+    #applicationsTable tbody tr[data-search] td > * { justify-self: start; min-width: 0; }
+    #applicationsTable tbody tr[data-search] td[data-label]::before {
+        content: attr(data-label);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+    #applicationsTable tbody tr[data-search] td[data-label="Applicant"] { display: block; }
+    #applicationsTable tbody tr[data-search] td[data-label="Applicant"]::before { display: none; }
+    #applicationsTable tbody tr[data-search] td.row-actions { display: block; }
+    #applicationsTable tbody tr[data-search] td.row-actions > div { justify-content: flex-end; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

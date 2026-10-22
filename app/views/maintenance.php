@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Maintenance — Communifund Assistance System</title>
+    <?php include APP_PATH . '/views/layouts/favicon.php'; ?>
     <style>
         * { box-sizing: border-box; }
         body {

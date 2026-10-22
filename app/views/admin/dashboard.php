@@ -33,59 +33,59 @@ $approval_rate = $total > 0 ? round(($approved / $total) * 100) : 0;
 <?php endif; ?>
 
 <!-- KPI Cards -->
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-8">
     <!-- Card 1 -->
-    <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
+    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
         <div class="absolute -right-6 -top-6 w-24 h-24 bg-blue-50 rounded-full group-hover:scale-150 transition-transform duration-500 z-0"></div>
         <div class="relative z-10">
-            <div class="flex justify-between items-start mb-4">
-                <div class="h-12 w-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl">
+            <div class="flex justify-between items-start mb-3 sm:mb-4">
+                <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl">
                     <i class="fas fa-file-alt"></i>
                 </div>
             </div>
-            <h3 class="text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['total'] ?? 0); ?></h3>
+            <h3 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['total'] ?? 0); ?></h3>
             <p class="text-sm font-medium text-gray-500">Total Requests</p>
         </div>
     </div>
 
     <!-- Card 2 -->
-    <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
+    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
         <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-50 rounded-full group-hover:scale-150 transition-transform duration-500 z-0"></div>
         <div class="relative z-10">
-            <div class="flex justify-between items-start mb-4">
-                <div class="h-12 w-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
+            <div class="flex justify-between items-start mb-3 sm:mb-4">
+                <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
                     <i class="fas fa-clock"></i>
                 </div>
             </div>
-            <h3 class="text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['pending'] ?? 0); ?></h3>
+            <h3 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['pending'] ?? 0); ?></h3>
             <p class="text-sm font-medium text-gray-500">Awaiting Review</p>
         </div>
     </div>
 
     <!-- Card 3 -->
-    <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
+    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
         <div class="absolute -right-6 -top-6 w-24 h-24 bg-emerald-50 rounded-full group-hover:scale-150 transition-transform duration-500 z-0"></div>
         <div class="relative z-10">
-            <div class="flex justify-between items-start mb-4">
-                <div class="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">
+            <div class="flex justify-between items-start mb-3 sm:mb-4">
+                <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">
                     <i class="fas fa-check-circle"></i>
                 </div>
             </div>
-            <h3 class="text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['approved'] ?? 0); ?></h3>
+            <h3 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-1"><?php echo number_format($stats['approved'] ?? 0); ?></h3>
             <p class="text-sm font-medium text-gray-500">Approved Requests</p>
         </div>
     </div>
 
     <!-- Card 4 -->
-    <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
+    <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
         <div class="absolute -right-6 -top-6 w-24 h-24 bg-purple-50 rounded-full group-hover:scale-150 transition-transform duration-500 z-0"></div>
         <div class="relative z-10">
-            <div class="flex justify-between items-start mb-4">
-                <div class="h-12 w-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl">
+            <div class="flex justify-between items-start mb-3 sm:mb-4">
+                <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-xl">
                     <i class="fas fa-chart-pie"></i>
                 </div>
             </div>
-            <h3 class="text-4xl font-extrabold text-gray-900 mb-1"><?php echo $approval_rate; ?>%</h3>
+            <h3 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-1"><?php echo $approval_rate; ?>%</h3>
             <p class="text-sm font-medium text-gray-500">Approval Rate</p>
         </div>
     </div>

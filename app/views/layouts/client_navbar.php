@@ -2,9 +2,7 @@
     <!-- Logo -->
     <div class="flex items-center space-x-2">
         <a href="<?php echo base_url('client'); ?>" class="flex items-center space-x-4 group">
-            <div class="w-11 h-11 bg-rose-50 rounded-2xl flex items-center justify-center text-rose-500 text-xl shadow-sm group-hover:scale-105 transition-transform">
-                <i class="fas fa-hand-holding-heart"></i>
-            </div>
+            <?php $logo_variant = 'light'; include APP_PATH . '/views/components/logo.php'; ?>
             <div class="leading-none">
                 <span class="text-xl font-black tracking-tighter text-gray-900 block">Communifund</span>
                 <span class="text-[13px] font-bold text-gray-800 tracking-tight -mt-1 block">Assistance System</span>
@@ -30,7 +28,7 @@
                 View Details
                 <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-optimum-red transition-all group-hover:w-full"></span>
             </a>
-            <a href="<?php echo base_url('client'); ?>#contact" class="text-[13px] font-black text-optimum-dark hover:text-optimum-red transition-all tracking-tight uppercase relative group">
+            <a href="<?php echo base_url('client/contact'); ?>" class="text-[13px] font-black text-optimum-dark hover:text-optimum-red transition-all tracking-tight uppercase relative group">
                 Contact Us
                 <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-optimum-red transition-all group-hover:w-full"></span>
             </a>
@@ -144,6 +142,12 @@
         <span class="text-[10px] mt-0.5 font-bold text-gray-400">Track</span>
     </a>
     
+    <!-- View Details -->
+    <a href="<?php echo base_url('client/details'); ?>" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-optimum-red transition-colors">
+        <i class="fas fa-file-alt text-lg"></i>
+        <span class="text-[10px] mt-0.5 font-bold">Details</span>
+    </a>
+
     <!-- Menu -->
     <button id="client-mobile-toggle" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-optimum-red transition-colors">
         <i class="fas fa-bars text-lg"></i>
@@ -198,7 +202,17 @@
                 <i class="fas fa-chevron-right text-slate-300 text-xs group-hover:text-slate-600 transition-colors"></i>
             </a>
 
-            <a href="<?php echo base_url('client'); ?>#contact" class="mobile-nav-link flex items-center justify-between py-4 px-4 rounded-xl hover:bg-slate-50 transition-colors group">
+            <a href="<?php echo base_url('client/details'); ?>" class="mobile-nav-link flex items-center justify-between py-4 px-4 rounded-xl hover:bg-slate-50 transition-colors group">
+                <div class="flex items-center space-x-4">
+                    <div class="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-600 group-hover:bg-rose-50 group-hover:text-rose-500 transition-colors">
+                        <i class="fas fa-file-alt text-sm"></i>
+                    </div>
+                    <span class="text-sm font-semibold text-slate-700">View Details</span>
+                </div>
+                <i class="fas fa-chevron-right text-slate-300 text-xs group-hover:text-slate-600 transition-colors"></i>
+            </a>
+
+            <a href="<?php echo base_url('client/contact'); ?>" class="mobile-nav-link flex items-center justify-between py-4 px-4 rounded-xl hover:bg-slate-50 transition-colors group">
                 <div class="flex items-center space-x-4">
                     <div class="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-600 group-hover:bg-rose-50 group-hover:text-rose-500 transition-colors">
                         <i class="fas fa-phone-alt text-sm"></i>

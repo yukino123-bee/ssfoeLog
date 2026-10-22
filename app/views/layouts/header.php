@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $title ?? APP_NAME; ?></title>
+    <?php include APP_PATH . '/views/layouts/favicon.php'; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700;800&family=Outfit:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -77,6 +78,7 @@
     <link rel="stylesheet" href="<?php echo asset_url('css/forms.css'); ?>">
     <link rel="stylesheet" href="<?php echo asset_url('css/responsive.css'); ?>">
     <link rel="stylesheet" href="<?php echo asset_url('css/admin.css'); ?>">
+    <link rel="stylesheet" href="<?php echo asset_url('css/ui-polish.css'); ?>">
 </head>
 <body class="<?php echo $body_class ?? 'bg-slate-50 font-sans text-optimum-dark selection:bg-rose-500/10 selection:text-rose-600'; ?>">
     <!-- Background Accents -->
@@ -85,4 +87,6 @@
         <div class="absolute top-[20%] -right-[5%] w-[30%] h-[30%] rounded-full bg-blue-500/5 blur-[100px] animate-float" style="animation-delay: -2s;"></div>
         <div class="absolute -bottom-[10%] left-[20%] w-[35%] h-[35%] rounded-full bg-emerald-500/5 blur-[110px] animate-float" style="animation-delay: -4s;"></div>
     </div>
+
+    <?php include APP_PATH . '/views/components/dialog.php'; ?>
 

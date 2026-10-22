@@ -48,6 +48,14 @@ class Program {
     }
 
     /**
+     * Number of programs currently open to applicants
+     */
+    public function countActive() {
+        $res = $this->db->query("SELECT COUNT(*) AS c FROM programs WHERE status = 'active'");
+        return ($res && ($row = $res->fetch_assoc())) ? (int) $row['c'] : 0;
+    }
+
+    /**
      * Create new program
      */
     public function create($data) {
@@ -62,8 +70,12 @@ class Program {
             $description = $data['description'] ?? null;
             $icon = $data['icon'] ?? null;
             $category = $data['category'] ?? null;
-            $required_docs = isset($data['required_documents']) ? json_encode($data['required_documents']) : json_encode([]);
-            $custom_fields = isset($data['custom_fields']) ? json_encode($data['custom_fields']) : json_encode([]);
+            $required_docs = is_array($data['required_documents'] ?? null) 
+                ? json_encode($data['required_documents']) 
+                : ($data['required_documents'] ?? '[]');
+            $custom_fields = is_array($data['custom_fields'] ?? null) 
+                ? json_encode($data['custom_fields']) 
+                : ($data['custom_fields'] ?? '[]');
             $created_by = isset($data['created_by']) ? $data['created_by'] : null;
             $status = $data['status'] ?? 'active';
 
@@ -111,13 +123,13 @@ class Program {
 
             if (isset($data['required_documents'])) {
                 $fields[] = "required_documents = ?";
-                $values[] = json_encode($data['required_documents']);
+                $values[] = is_array($data['required_documents']) ? json_encode($data['required_documents']) : $data['required_documents'];
                 $types .= "s";
             }
 
             if (isset($data['custom_fields'])) {
                 $fields[] = "custom_fields = ?";
-                $values[] = json_encode($data['custom_fields']);
+                $values[] = is_array($data['custom_fields']) ? json_encode($data['custom_fields']) : $data['custom_fields'];
                 $types .= "s";
             }
 
@@ -249,7 +261,7 @@ class Program {
         $completed = $stats['stats_completed'] ?? 0;
 
         $stmt->bind_param(
-            "iiiiss",
+            "iiiiis",
             $total,
             $pending,
             $approved,

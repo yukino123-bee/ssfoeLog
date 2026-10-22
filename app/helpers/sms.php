@@ -274,3 +274,81 @@ function notify_client_rejection_sms($number, $fullname, $request_type, $referen
 
     return send_sms($number, $message);
 }
+
+/**
+ * Identify Philippine mobile network carrier from phone number.
+ * Returns: 'Globe/TM', 'DITO', 'Smart/TNT', or 'Other'
+ */
+function get_mobile_carrier($number) {
+    $clean = format_ph_number($number);
+    if (strlen($clean) !== 11) {
+        return null;
+    }
+    $prefix = substr($clean, 0, 4);
+
+    // Globe Telecom and Touch Mobile (TM) prefixes
+    $globe_tm = [
+        '0817', '0904', '0905', '0906', '0915', '0916', '0917', '0926', '0927',
+        '0935', '0936', '0937', '0945', '0953', '0954', '0955', '0956', '0965',
+        '0966', '0967', '0975', '0976', '0977', '0978', '0979', '0995', '0996',
+        '0997'
+    ];
+
+    // DITO Telecommunity prefixes
+    $dito = [
+        '0895', '0896', '0897', '0898', '0991', '0992', '0993', '0994'
+    ];
+
+    if (in_array($prefix, $globe_tm, true)) {
+        return 'Globe/TM';
+    }
+    if (in_array($prefix, $dito, true)) {
+        return 'DITO';
+    }
+
+    // Smart / Talk 'N Text / Sun Cellular prefixes
+    $smart_tnt = [
+        '0907', '0908', '0909', '0910', '0911', '0912', '0913', '0914', '0918',
+        '0919', '0920', '0921', '0928', '0929', '0930', '0938', '0939', '0940',
+        '0946', '0947', '0948', '0949', '0950', '0951', '0961', '0963', '0968',
+        '0969', '0970', '0971', '0981', '0989', '0998', '0999',
+        '0922', '0923', '0924', '0925', '0931', '0932', '0933', '0934', '0941',
+        '0942', '0943', '0944', '0973', '0974'
+    ];
+    if (in_array($prefix, $smart_tnt, true)) {
+        return 'Smart/TNT';
+    }
+
+    return 'Other';
+}
+
+/**
+ * Check if mobile number belongs to permitted OTP networks (Globe, TM, DITO only)
+ */
+function is_allowed_otp_carrier($number) {
+    $carrier = get_mobile_carrier($number);
+    return in_array($carrier, ['Globe/TM', 'DITO'], true);
+}
+
+/**
+ * Send an OTP code via SMS for application unlocking
+ */
+function send_otp_sms($number, $otp_code) {
+    $message = "Your Communifund verification code is: {$otp_code}. Valid for 10 minutes. Do not share this code with anyone. - Communifund";
+    
+    // The code is written to a log file only on a local development machine (APP_ENV=local).
+    if (strtolower((string) app_env('APP_ENV', 'production')) === 'local') {
+        $logDir = defined('ROOT_PATH') ? ROOT_PATH . '/storage/logs' : __DIR__ . '/../../storage/logs';
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0750, true);
+        }
+        @file_put_contents($logDir . '/otp.log', sprintf("[%s] SMS OTP to %s: %s\n", date('Y-m-d H:i:s'), $number, $otp_code), FILE_APPEND);
+    }
+
+    if (defined('SMS_ENABLED') && SMS_ENABLED) {
+        return send_sms($number, $message);
+    }
+    
+    // If SMS is not enabled, return true so local testing proceeds with logged OTP
+    return true;
+}

@@ -1,0 +1,377 @@
+=====================================================================
+COMMUNIFUND ASSISTANCE SYSTEM (CAS)
+SECURITY REPORT: RISKS PREVENTED AND SECURE ARCHITECTURE
+=====================================================================
+Date:      2026-10-22
+Scope:     PHP web application (no framework), MySQL via mysqli
+Method:    Code review, then alpha testing (40 unit checks) and beta
+           testing (about 130 HTTP checks as applicant and admin)
+           against a throwaway database. Real data was never used.
+Result:    No critical flaw found. Bugs found during testing were
+           fixed and re-tested (36 of 36 checks passed).
+
+This report lists only what was verified in the code or by testing.
+Items that are not yet done are listed honestly in section 6.
+
+
+1. SYSTEM OVERVIEW
+---------------------------------------------------------------------
+Two kinds of users:
+
+ - Applicants (no accounts). They prove their phone or email with a
+   one-time code (OTP), file a request for one of five programs
+   (educational, medical, burial, employment, transportation),
+   upload documents, and track the request with a reference number.
+
+ - Administrators (the only role that can sign in). They review
+   requests, change status, manage programs and announcements, read
+   inquiries, export reports, and manage backups.
+
+
+2. SECURE ARCHITECTURE
+---------------------------------------------------------------------
+2.1 Request path (every request, in this order)
+
+    Browser
+      -> public/index.php (the only entry point)
+         1. Session cookie hardening (HttpOnly, SameSite=Lax,
+            Secure on HTTPS, strict mode, cookies only)
+         2. Security headers
+         3. Query-string arrays removed (plain text values only)
+         4. Maintenance check (public site can be paused)
+         5. Exact-path route lookup (routes/web.php); unknown = 404
+         6. Middleware listed per route: rate_limit, csrf,
+            admin_only. A missing or broken middleware STOPS the
+            request (fails closed); it is never skipped.
+         7. Controller -> Model (prepared statements) -> View
+            (escaped output)
+
+2.2 Layers
+
+ - Presentation: server-rendered views; every output escaped with
+   htmlspecialchars().
+ - Controllers: validate input, check permission, call models.
+ - Models: all SQL uses mysqli prepared statements.
+ - Helpers: security.php (secret key, OTP hash, rate limits,
+   audit log, admin session checks), mfa.php (new-device check),
+   sanitizer, password policy, backup engine, PDF compiler.
+ - Storage: private folder outside the public web root.
+
+2.3 Trust boundaries
+
+ - Public web root is public/ only. Source code, .env, database
+   files, uploads, backups, scripts and vendor libraries are not
+   inside it. Apache rules also deny those folders if the project
+   root is served by mistake.
+ - Applicant uploads are stored in storage/uploads/requests/ and are
+   served only through RequestController::document, after a
+   permission check, as downloads (never run or displayed inline).
+ - Secrets (database login, mail and SMS keys, app key) come from
+   .env, which is not in the web root and has file mode 600.
+ - The application key (APP_KEY or storage/app.key, mode 600) is
+   used for keyed hashing of one-time codes.
+
+2.4 Access control model
+
+ - Public: landing, OTP, program forms (after OTP), track, details
+   (needs email plus reference number), contact, announcements.
+ - Admin: every /admin route has the admin_only middleware.
+   On every request it re-loads the account from the database, so
+   a deleted or demoted admin is cut off at once, and enforces a
+   30-minute idle limit and an 8-hour absolute limit.
+ - Shared routes (documents, application PDF, proof of approval):
+   allowed for a live admin session (admin_session_is_active) or
+   for an applicant who proved their email and reference number in
+   the current session (valid for 30 minutes).
+
+
+3. RISKS PREVENTED (WHAT WAS ATTACKED AND WHAT HAPPENED)
+---------------------------------------------------------------------
+Each item: risk -> control -> how it was checked.
+
+3.1 Authentication and sessions
+
+ R1  Password guessing on the admin login
+     Control: lockout after 5 wrong passwords per email in 15
+     minutes (also for emails that do not exist), plus a limit of
+     12 login attempts per IP per 15 minutes.
+     Checked: lockout message appeared on the 6th attempt.
+
+ R2  Learning which admin emails exist
+     Control: same generic message for wrong password and unknown
+     email, and a dummy password check so response time does not
+     reveal the difference.
+     Checked: both cases returned the same message.
+
+ R3  Stolen or guessed admin password alone being enough
+     Control: on a browser the system does not know, a 6-digit
+     code is emailed to the admin (10-minute life, 5 tries, 1
+     resend per minute, stored only as a keyed hash). A browser can
+     be remembered for 30 days and removed from the Account
+     Security page.
+     Checked: with mail unavailable, the password alone did NOT sign
+     in (it fails closed).
+
+ R4  Session fixation and hijack
+     Control: new session ID at login and after verification;
+     HttpOnly, SameSite and Secure cookies; strict session mode;
+     idle and absolute time limits; logout destroys the session and
+     is POST-only with a CSRF token.
+     Checked: session ID changed at login; GET /logout did nothing;
+     POST /logout without a token was rejected.
+
+ R5  Deleted, demoted or idle admin still reading applicant files
+     (found in testing, fixed)
+     Control: admin_session_is_active() checks time limits and that
+     the account still exists as an admin, on every shared route.
+     Checked: after deleting the account, or ageing the session past
+     the idle limit, document, PDF and proof access returned 403.
+
+ R6  Weak admin passwords
+     Control: password policy (length, upper case, digit, special
+     character) enforced in the web form and in the command-line
+     admin creation tool; changing the email or password needs the
+     current password. Passwords stored with password_hash().
+     Checked: weak passwords rejected in alpha and CLI tests.
+
+3.2 Applicant verification (OTP)
+
+ R7  Guessing the 6-digit code
+     Control: 5 tries per code, then the code is cancelled. Codes
+     expire after 10 minutes. The code is stored as an HMAC bound to
+     the phone or email and the secret key, so it cannot be moved to
+     another number or recomputed from the database.
+     Checked: after 5 wrong tries the correct code no longer worked.
+
+ R8  Flooding someone with codes (SMS or email bombing)
+     Control: limits per phone/email (1 per minute, 3 per hour)
+     that do not depend on cookies, plus 60-second session cooldown
+     and a per-IP limit.
+     Checked: four requests from four fresh sessions to the same
+     address sent only one code.
+
+ R9  Submitting as a different person than was verified
+     Control: the phone (SMS) or email (email channel) on the form
+     must equal the verified one; mismatches are refused and logged.
+     Checked: submission with a different email was refused.
+
+ R10 Codes leaking through logs
+     Control: plaintext codes are written to a log only when
+     APP_ENV=local. Production must not use local mode (see 6).
+
+3.3 Injection and output attacks
+
+ R11 SQL injection
+     Control: prepared statements everywhere user input is used;
+     table names come from fixed whitelists, never from input;
+     report filters are applied in code, not in SQL text.
+     Checked: injection strings in the tracking form and OTP/login
+     forms returned nothing and caused no error.
+
+ R12 Stored and reflected cross-site scripting (XSS)
+     Control: all view output escaped; email templates escaped; CSV
+     and spreadsheet exports neutralise formula characters.
+     Checked: a name of <script>alert(1)</script> was shown as text
+     in the applicant page, the admin pages and the landing page
+     announcement.
+
+ R13 Forging form fields to change stored data
+     Control: only simple text fields with safe names are accepted
+     (max 5000 characters); fields named *_path, status, id and
+     other reserved names are dropped; only real table columns are
+     inserted. Request type, status and program are checked against
+     fixed lists.
+     Checked: forged status, id and path fields had no effect.
+
+ R14 Crashes from malformed input
+     Control: array values in the query string are removed before
+     any controller runs; most inputs are type-checked as strings.
+     Checked: array parameters on six admin pages no longer crash
+     (previously HTTP 500).
+
+3.4 Cross-site request forgery and abuse
+
+ R15 CSRF on every state-changing request
+     Control: all POST routes carry the csrf middleware; tokens are
+     per session and compared in constant time.
+     Checked: POST without a token returned 403 on login, OTP,
+     submit, status update and logout.
+
+ R16 Brute force and flooding of public forms
+     Control: per-IP limits on login, OTP send and verify, contact
+     form (5 per hour), submissions (10 per hour), tracking and
+     details lookups (30 per 15 minutes) and downloads. If the limit
+     storage fails, the request is refused (fails closed).
+
+ R17 Guessing reference numbers
+     Control: new references are 16 random hex characters (64 bits);
+     viewing full details also needs the applicant's email; lookups
+     are rate limited. Tracking shows only status and dates.
+     Checked: unknown and injected references returned no result.
+
+3.5 Files and data exposure
+
+ R18 Malicious file upload (web shells)
+     Control: file content is inspected (not the file name or the
+     browser's claimed type); only images, PDF and Word documents
+     pass; files are renamed with random names; stored outside the
+     public web root; served as attachments with nosniff.
+     Checked: a PHP file, and a PHP file renamed to .png, were both
+     refused; a real image was accepted.
+
+ R19 Reading other people's documents or files on the server
+     Control: document access needs permission for that exact
+     request; the field name is restricted to a safe pattern; only
+     the file name part is used, so ../ paths do nothing.
+     Checked: anonymous access, another request's id and traversal
+     attempts all returned 403.
+
+ R20 Direct web access to private files
+     Control: public/ is the web root; .htaccess denies app,
+     storage, database, scripts, routes, vendor, docs and hidden
+     files; uploads are blocked in public/ as well.
+     Checked: .env, app.key, source, SQL and upload paths returned
+     404 on the test server. (Apache rules themselves were not
+     exercised by the PHP test server.)
+
+ R21 Dangerous backup files
+     Control: restore accepts only complete CAS backups where every
+     statement is on a short allow list (INSERT, DROP TABLE, CREATE
+     TABLE without SELECT, a few SET commands); one statement is run
+     at a time; the user must type RESTORE; a safety backup is made
+     first; the site goes into maintenance mode during restore;
+     file names are validated against traversal.
+     Checked: a file containing DROP DATABASE was rejected;
+     traversal names were refused; restore returned deleted data.
+
+3.6 Business-logic integrity
+
+ R22 Flipping decisions and repeatedly notifying applicants
+     (found in testing, fixed)
+     Control: status workflow (pending -> approved/rejected/
+     reviewed; approved -> reviewed; rejected -> pending; reviewed
+     is final). The change succeeds only if the status is still what
+     the admin saw, so two admins cannot both trigger a message.
+     Checked: 10 transition checks passed, including forbidden
+     moves and unknown values.
+
+ R23 Duplicate pending applications
+     Control: a second pending request of the same type for the
+     same email is blocked. (See 6 for a remaining question.)
+
+3.7 Accountability
+
+ R24 No record of who did what
+     Control: audit log of sign-ins and failures, lockouts, code
+     requests, password and profile changes, status changes,
+     program and announcement changes, exports, document and PDF
+     downloads, application views, backups, and website pause.
+     Passwords, codes and applicant personal data are never stored
+     in the log. Admins can read it on the Account Security page.
+     Checked: sign-in, status change and backup entries appeared.
+
+3.8 Browser protections (HTTP headers)
+
+ X-Frame-Options DENY and CSP frame-ancestors none (clickjacking);
+ X-Content-Type-Options nosniff; Referrer-Policy; Permissions-Policy
+ (camera, microphone, location, payment off); CSP limiting sources
+ to this site (object-src none, base-uri and form-action self);
+ HSTS on HTTPS (honours trusted proxies); no-store caching on
+ pages. Chart.js is hosted locally, not loaded from a CDN.
+
+
+4. DEFENCE IN DEPTH (HOW LAYERS BACK EACH OTHER UP)
+---------------------------------------------------------------------
+ - Upload: content check + random name + private folder + download
+   only + permission check + nosniff header.
+ - Admin login: lockout + IP limit + new-device email code + session
+   regeneration + time limits + per-request account re-check + audit.
+ - Applicant identity: OTP bound to phone/email + attempt cap +
+   per-target throttle + form must match verified contact + 16-hex
+   reference + email required for details.
+ - Data protection: prepared statements + output escaping + input
+   whitelists + CSP headers.
+ - Failure behaviour: missing middleware, broken rate-limit storage
+   and failed code emails all refuse the request instead of
+   allowing it.
+
+
+5. TEST SUMMARY
+---------------------------------------------------------------------
+ Alpha (unit level):  40 of 40 passed
+   password policy, reference format, OTP hashing, rate limiter,
+   CSRF, backup allow list, upload content check, field cleaning.
+
+ Beta (HTTP, applicant and admin):  about 90 checks
+   OTP flow, submission and uploads, tracking, downloads, admin
+   login and lockout, status change, exports, programs and
+   announcements, maintenance mode, backup and restore, audit log,
+   logout, new-device code.
+
+ Fix verification:  36 of 36 passed
+   stale admin session, array parameters, status workflow, uploads
+   without a table column, and an admin error message banner.
+
+ Safety of testing: a separate temporary database was used and
+ dropped afterwards; the real database and other projects were not
+ touched; email and SMS were pointed at a dead port so nothing real
+ was sent; all test files were removed.
+
+ Limits of testing: Apache rules, real email/SMS delivery, a real
+ reverse proxy, and LibreOffice/Ghostscript handling of hostile
+ files were not tested. No automated test suite is kept in the
+ project.
+
+
+6. REMAINING RISKS AND RECOMMENDED ACTIONS
+---------------------------------------------------------------------
+Before going live (important):
+ 1. Production settings: set APP_ENV=production and APP_DEBUG=false
+    in .env, and configure real SMS and mail. The current local
+    values write one-time codes to a log file.
+ 2. Client IP behind a proxy or CDN: the system uses the direct
+    connection address only. Behind a proxy, all visitors would
+    share one rate-limit bucket and could block each other. Make
+    it honour TRUSTED_PROXIES.
+ 3. Credentials: rotate the passwords/keys in .env if the file was
+    ever shared. Back up storage/app.key (losing it invalidates
+    remembered browsers and pending codes).
+ 4. Serve over HTTPS and point the web root at public/.
+
+Medium:
+ 5. Content Security Policy still allows inline scripts and styles.
+    Moving them to files would make XSS much harder.
+ 6. Only one of phone or email is verified by OTP. Someone can file
+    using another person's email. Verify both, or ignore the
+    unverified one.
+ 7. Duplicate rule: the check blocks only pending requests, but the
+    message says "pending or approved". Decide the intended rule.
+ 8. Account lockout can be used to pause an admin login for 15
+    minutes. Document an unlock procedure. Changing a password
+    should also end other sessions and remembered browsers.
+ 9. Document and application PDFs can be read by any admin; backups
+    contain personal data and password hashes. Limit who gets admin
+    accounts and keep backup files protected.
+
+Lower:
+10. LibreOffice and Ghostscript read uploaded files; keep them
+    patched or disable them (PDF_SOFFICE_PATH=none).
+11. Add an automated test suite and a dependency audit
+    (composer audit); remove dead code and the destructive utility
+    storage/test_db.php before deployment.
+12. Reports and exports load all records into memory; add paging
+    before data grows large.
+
+
+7. CONCLUSION
+---------------------------------------------------------------------
+The system applies layered, fail-closed security: strict single
+entry point, private storage, least-privilege admin access with
+re-checking on every request, two-step admin sign-in on new
+devices, keyed and rate-limited applicant verification, prepared
+statements and escaped output against injection, content-checked
+private uploads, CSRF protection on every change, and a full audit
+trail. The weaknesses found in testing were fixed and verified. The
+remaining items in section 6 are mostly deployment settings and
+hardening; items 1 to 4 should be done before real users are served.
+=====================================================================

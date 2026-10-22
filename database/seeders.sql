@@ -1,7 +1,6 @@
 -- Communifund Assistance System Test Data Seeder
 -- Creates basic required data for the application
-
-USE communifund_assistance;
+-- USE communifund_assistance;
 
 -- Insert sample programs (Default Programs required for the system to function)
 INSERT IGNORE INTO programs (name, description, icon, category, status, required_documents, custom_fields) VALUES

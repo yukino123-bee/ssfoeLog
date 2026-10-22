@@ -1,0 +1,122 @@
+Communifund Assistance System — Security Improvements Guide
+===========================================================
+Updated: 2026-10-22
+
+This file is public (it sits in the downloads folder), so it explains WHAT changed and HOW to use it.
+It deliberately leaves out technical attack details.
+
+PART 1 — FOR ADMINISTRATORS (non-technical)
+-------------------------------------------
+
+1. New-device check (new)
+   - You sign in with your password as usual. If the computer or phone is NOT one the system already knows,
+     a 6-digit code is emailed to your administrator email address. Type it on the next screen to finish.
+   - Nothing to install and nothing to set up. Known browsers are not asked for a code.
+   - On the code screen, "Remember this browser for 30 days" is ticked by default. Untick it on a shared or
+     public computer.
+   - The code works for 10 minutes, with 5 tries. Use "Send me a new code" if it did not arrive (check spam).
+   - Where to manage it: sidebar > Account Security. It lists remembered browsers and lets you remove them all.
+   - If you did not try to sign in, the email also says so: do not share the code and change your password.
+
+1b. Activity log (Account Security page)
+   - Shows who did what and when: sign-ins, wrong passwords, changes (status, programs, announcements,
+     profile and password), and data going in or out (reports and history exported, applicant documents
+     downloaded, applications opened, new applications received, backups created/downloaded/added/restored).
+   - Use the tabs (Everything, Sign-ins, Changes, Data in & out, Warnings) and the date boxes to narrow it.
+   - Personal details of applicants and passwords are never written to this log.
+
+2. Automatic sign-out
+   - You are signed out after 30 minutes without activity, and after 8 hours in any case.
+
+3. Account pause after wrong passwords
+   - After 5 wrong passwords for one email address, that account is paused for 15 minutes.
+   - After 5 wrong emailed codes, you must wait 15 minutes as well.
+
+4. The "I'm not a robot" box was removed from the login page
+   - It did not protect anything. The pause rules above and the limits per network address do the real work.
+
+5. If the code email does not arrive
+   - Check spam, then use "Send me a new code". If email is broken, ask IT support to check the MAIL_ settings.
+     As a last resort IT can set ADMIN_DEVICE_CHECK=false in .env (turns the check off until email is fixed).
+
+6. Reports (standard layout)
+   - Reports > "Download PDF report" gives an official-style PDF: office header and logo, a unique report number,
+     reporting period, filters used, date generated, who prepared it, summary totals by program and status,
+     a numbered list of applications, signature lines (Prepared / Noted / Approved) and a confidentiality
+     footer with page numbers.
+   - Use "Period from / to" on the Reports screen to choose the reporting period. It applies to every export.
+   - The office name and subtitle in the header can be changed in .env (REPORT_OFFICE_NAME, REPORT_OFFICE_SUBTITLE).
+   - Every report download is written to the activity log with its report number.
+
+PART 2 — WHAT CHANGED FOR APPLICANTS
+------------------------------------
+- The mobile number or email used on the application form must be the same one that received the verification code.
+- Verification stays valid for 2 hours.
+- A phone number or email can receive only a few codes per hour.
+- New reference numbers are longer (16 characters). Older 10-character numbers still work.
+- Only normal text answers are accepted from the form; attached files are checked and removed if the
+  submission does not finish.
+
+PART 3 — FOR IT SUPPORT
+-----------------------
+A. Upgrade steps (existing installation)
+   1. Back up the database (Admin > Backup & Restore) and the project folder.
+   2. Copy the new files over the old ones, then run:  composer install
+   3. Add the database changes (safe to run more than once):  php scripts/apply_security_migration.php
+      (It also removes unused columns from an earlier draft that used an authenticator app.)
+      (New installations get everything from database/complete_schema.sql.)
+   4. Open .env and review the new settings (see .env.example, section "Security"):
+        APP_KEY              32+ random characters. If empty, storage/app.key is created automatically.
+                             Use a different key for each separate system. Changing it only invalidates
+                             pending verification codes.
+        ADMIN_DEVICE_CHECK   true (default). Email a code when an admin signs in from an unknown browser.
+                             Requires working MAIL_ settings.
+        ADMIN_IDLE_MINUTES   default 30        ADMIN_SESSION_HOURS   default 8
+        TRUSTED_PROXIES      IP of your reverse proxy/load balancer, if you use one.
+        APP_ENV              set to  production  on the live server (see item C below).
+   5. Delete storage/logs/otp.log if it exists.
+   6. Each administrator's first sign-in on each computer will ask for an emailed code.
+
+B. Web server (important)
+   - Best: make the website's document root the  public  folder only.
+   - Apache: .htaccess files are included. If the document root is the project folder, the root .htaccess
+     blocks app/, storage/, vendor/, database/, scripts/, .env and other private files. Check that
+     "AllowOverride All" is enabled and mod_rewrite is on.
+   - Nginx example (inside the server block):
+        root /path/to/project/public;
+        index index.php;
+        location / { try_files $uri /index.php?$query_string; }
+        location ~ /\.            { deny all; }
+        location ^~ /uploads/     { deny all; }
+        location ~ \.php$ { include fastcgi_params; fastcgi_param SCRIPT_FILENAME $document_root/index.php; fastcgi_pass unix:/run/php/php-fpm.sock; }
+   - Test after setup: open  https://your-site/.env  and  https://your-site/storage/  — both must NOT show content.
+   - File permissions: .env should be readable only by the web server user (chmod 600, owned by that user).
+   - Use HTTPS. Secure cookies and the HSTS header turn on automatically when HTTPS is detected.
+
+C. Verification codes in logs
+   - Applicant codes are written to storage/logs/otp.log ONLY when APP_ENV=local. On a live server use APP_ENV=production.
+
+D. Other changes
+   - Chart.js is now served from the site itself (public/assets/js/chart.umd.min.js, version 4.4.1); the
+     outside CDN was removed from the security policy.
+   - Verification codes (applicants and admins) are stored as keyed hashes, not plain hashes.
+   - Admin accounts are re-checked on every page; a removed or changed account loses access immediately.
+   - A route that names a missing security step now stops the request instead of skipping the step.
+   - Excel export is protected against spreadsheet formulas; the request-log export uses safe queries.
+   - Sign-ins, failed sign-ins, lockouts, two-step changes and status changes are recorded in the audit log
+     (database table audit_logs).
+   - scripts/create_admin.php now enforces the password rules.
+
+E. Known limits (planned)
+   - The page security policy still allows inline scripts and styles. Removing that needs the page scripts
+     to be reorganised and is a separate project.
+   - The login page has no puzzle-style captcha. Adding one (for example Cloudflare Turnstile) needs an
+     account and keys from the provider.
+   - Database backups do not include uploaded files; copy storage/uploads/ separately.
+
+F. Quick test list after upgrading
+   1. Log in from a browser you have not used -> a code arrives by email -> enter it -> you are in.
+   2. Log out and in again on the same browser (remembered) -> no code is asked.
+   3. Wrong password 5 times -> account pauses for 15 minutes.
+   4. Apply as an applicant using a different phone number than the one verified -> the form is refused.
+   5. Visit /.env and /storage/ in a browser -> must be blocked.

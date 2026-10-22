@@ -1,10 +1,26 @@
+# Environment settings
 .env
-vendor/
-node_modules/
-*.log
-storage/logs/*.log
-storage/rate_limits/*
-storage/backups/
-storage/uploads/
-public/uploads/*
-!public/uploads/.htaccess
+
+# Dependencies
+/vendor/
+
+# Storage & Runtime Data
+/storage/logs/*.log
+/storage/rate_limits/*.json
+/storage/backups/*.sql
+/storage/uploads/requests/*
+!/storage/uploads/requests/.gitkeep
+
+# IDE / System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Backup runtime files
+/storage/backups/.lock
+/storage/backups/*.tmp
+
+# Secrets & generated files
+/storage/app.key
+/storage/uploads/compiled/

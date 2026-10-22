@@ -13,17 +13,27 @@ if ($rt === 'program') {
         $export_params['prog_status'] = $_GET['prog_status'];
     }
 }
+foreach (['date_from', 'date_to'] as $dk) {
+    if (!empty($_GET[$dk]) && is_string($_GET[$dk])) {
+        $export_params[$dk] = $_GET[$dk];
+    }
+}
+$sel_from = is_string($_GET['date_from'] ?? null) ? $_GET['date_from'] : '';
+$sel_to = is_string($_GET['date_to'] ?? null) ? $_GET['date_to'] : '';
 $export_url = base_url('admin/reports/export?' . http_build_query($export_params));
 ?>
 
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
     <div>
         <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight font-outfit">Reports</h1>
-        <p class="mt-1 text-gray-500 text-sm">Search, filter, and export application data repository.</p>
+        <p class="mt-1 text-gray-500 text-sm">Find applications, narrow them down, and open a printable list.</p>
     </div>
     <div class="flex items-center gap-2 bg-white/50 p-1.5 rounded-lg border border-gray-100 shadow-sm backdrop-blur-sm">
-        <a href="<?php echo htmlspecialchars($export_url . '&format=html'); ?>" class="flex items-center gap-2 rounded-lg bg-indigo-50 text-indigo-700 px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-indigo-600 hover:text-white transition-all duration-300">
-            <i class="fas fa-file-export"></i> WEB VIEW
+        <a href="<?php echo htmlspecialchars($export_url . '&format=pdf'); ?>" class="flex items-center gap-2 rounded-lg bg-rose-600 text-white px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-rose-700 transition-all duration-300">
+            <i class="fas fa-file-pdf"></i> Download PDF report
+        </a>
+        <a href="<?php echo htmlspecialchars($export_url . '&format=html'); ?>" class="flex items-center gap-2 rounded-lg bg-rose-50 text-rose-700 px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-rose-600 hover:text-white transition-all duration-300">
+            <i class="fas fa-file-export"></i> Printable list
         </a>
     </div>
 </div>
@@ -35,13 +45,27 @@ $export_url = base_url('admin/reports/export?' . http_build_query($export_params
 
 <?php if (($report_type ?? '') === 'individual'): ?>
 <div class="glass rounded-lg p-6 shadow-premium mb-8 animate-fade-in-up">
-    <form method="GET" class="flex flex-col sm:flex-row gap-4">
+    <form method="GET" class="flex flex-col sm:flex-row sm:flex-wrap gap-4">
         <input type="hidden" name="report_type" value="individual">
         <div class="flex-1 relative group">
             <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-rose-500 transition-colors"></i>
             <input type="text" name="search" value="<?php echo htmlspecialchars($_GET['search'] ?? ''); ?>" placeholder="Search by name or email…" class="w-full rounded-lg border border-gray-100 bg-white/50 pl-11 pr-4 py-4 text-sm text-gray-900 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 outline-none transition-all shadow-sm">
         </div>
-        <button type="submit" class="rounded-lg bg-gradient-to-r from-rose-600 to-red-600 px-8 py-4 text-sm font-bold text-white shadow-lg shadow-rose-500/20 hover:shadow-rose-500/40 hover:-translate-y-0.5 transition-all duration-300">Run Report</button>
+        <button type="submit" class="rounded-lg bg-gradient-to-r from-rose-600 to-red-600 px-8 py-4 text-sm font-bold text-white shadow-lg shadow-rose-500/20 hover:shadow-rose-500/40 hover:-translate-y-0.5 transition-all duration-300">Show results</button>
+        <div class="flex flex-wrap items-end gap-4 sm:basis-full mt-0 pt-4 border-t border-gray-100">
+            <div class="space-y-1">
+                <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Period from</label>
+                <input type="date" name="date_from" value="<?php echo htmlspecialchars($sel_from); ?>" class="rounded-lg border border-gray-100 bg-white/50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-rose-300 focus:ring-4 focus:ring-rose-500/10">
+            </div>
+            <div class="space-y-1">
+                <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Period to</label>
+                <input type="date" name="date_to" value="<?php echo htmlspecialchars($sel_to); ?>" class="rounded-lg border border-gray-100 bg-white/50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-rose-300 focus:ring-4 focus:ring-rose-500/10">
+            </div>
+            <button type="submit" class="rounded-lg bg-gray-800 px-5 py-2.5 text-sm font-bold text-white">Apply period</button>
+            <?php if ($sel_from !== '' || $sel_to !== ''): ?>
+                <a href="?report_type=<?php echo htmlspecialchars($rt); ?>" class="text-xs text-gray-500 underline py-3">Clear period</a>
+            <?php endif; ?>
+        </div>
     </form>
 </div>
 <?php elseif (($report_type ?? '') === 'program'): ?>
@@ -53,7 +77,7 @@ $sel_stat = $_GET['prog_status'] ?? 'all';
     <form method="get" class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <input type="hidden" name="report_type" value="program">
         <div class="space-y-2">
-            <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Program Type</label>
+            <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Program</label>
             <div class="relative">
                 <select name="program" onchange="this.form.submit()" class="w-full appearance-none rounded-lg border border-gray-100 bg-white/50 px-4 py-4 text-sm text-gray-900 focus:border-rose-300 focus:ring-4 focus:ring-rose-500/10 outline-none transition-all shadow-sm">
                     <option value="all" <?php echo $sel_prog === 'all' ? 'selected' : ''; ?>>All programs</option>
@@ -78,6 +102,22 @@ $sel_stat = $_GET['prog_status'] ?? 'all';
                 </select>
                 <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none text-xs"></i>
             </div>
+        </div>
+        <div class="md:col-span-2">
+        <div class="flex flex-wrap items-end gap-4 mt-4 pt-4 border-t border-gray-100">
+            <div class="space-y-1">
+                <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Period from</label>
+                <input type="date" name="date_from" value="<?php echo htmlspecialchars($sel_from); ?>" class="rounded-lg border border-gray-100 bg-white/50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-rose-300 focus:ring-4 focus:ring-rose-500/10">
+            </div>
+            <div class="space-y-1">
+                <label class="block text-[11px] font-bold text-gray-400 uppercase tracking-widest ml-1">Period to</label>
+                <input type="date" name="date_to" value="<?php echo htmlspecialchars($sel_to); ?>" class="rounded-lg border border-gray-100 bg-white/50 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-rose-300 focus:ring-4 focus:ring-rose-500/10">
+            </div>
+            <button type="submit" class="rounded-lg bg-gray-800 px-5 py-2.5 text-sm font-bold text-white">Apply period</button>
+            <?php if ($sel_from !== '' || $sel_to !== ''): ?>
+                <a href="?report_type=<?php echo htmlspecialchars($rt); ?>" class="text-xs text-gray-500 underline py-3">Clear period</a>
+            <?php endif; ?>
+        </div>
         </div>
     </form>
 </div>

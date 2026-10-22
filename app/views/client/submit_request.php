@@ -33,7 +33,7 @@ $post_max_size_bytes = $val;
                     <?php echo $title ?? 'Submit Application'; ?>
                 </h1>
                 <p class="text-lg text-slate-600 max-w-2xl mx-auto">
-                    Please provide accurate information and upload the required documents to process your request.
+                    Please provide accurate information and upload the required documents to process your request. You can upload photos, PDF files or Word documents. Everything you submit is combined into one PDF record for your application.
                 </p>
             </div>
 
@@ -122,11 +122,13 @@ $post_max_size_bytes = $val;
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Email Address <span class="text-xs font-normal text-slate-400 ml-1">(e.g. name@email.com)</span></label>
                                 <input type="email" name="email" required placeholder="" 
+                                       value="<?php echo htmlspecialchars($_SESSION['client_autofill_email'] ?? ''); ?>"
                                        class="w-full px-6 py-4 bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-900 transition-all focus:border-optimum-red focus:bg-white">
                             </div>
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 mb-2">Contact Number <span class="text-xs font-normal text-slate-400 ml-1">(e.g. 09171234567)</span></label>
                                 <input type="tel" name="contact" id="contact" required placeholder="" pattern="09[0-9]{9}" maxlength="11" minlength="11"
+                                       value="<?php echo htmlspecialchars($_SESSION['client_autofill_phone'] ?? ''); ?>"
                                        class="w-full px-6 py-4 bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-900 transition-all focus:border-optimum-red focus:bg-white">
                                 <p id="contact-error" class="text-xs text-optimum-red mt-1 hidden">Must be a valid Philippine number starting with 09 (11 digits).</p>
                             </div>
@@ -168,7 +170,7 @@ $post_max_size_bytes = $val;
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Statement of Account (Private Only)</label>
                             <div class="relative group">
                                 <input type="file" name="statement" id="statement"
-                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept="image/*">
+                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept="image/*,.pdf,.doc,.docx">
                                 <div class="px-5 py-3 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
                                     <span class="text-lg mr-3">🖼️</span>
                                     <span class="text-xs font-bold text-slate-500">Upload Statement</span>
@@ -386,7 +388,7 @@ $post_max_size_bytes = $val;
                             <div class="relative group">
                                 <input type="file" name="<?php echo $key; ?>" required 
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                                       accept="image/*">
+                                       accept="image/*,.pdf,.doc,.docx">
                                 <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
                                     <span class="text-lg mr-3">🖼️</span>
                                     <span class="text-xs font-bold text-slate-500">Click or drop to upload</span>
@@ -408,7 +410,7 @@ $post_max_size_bytes = $val;
                         <div class="relative">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Resume</label>
                             <div class="relative group">
-                                <input type="file" name="resume" id="resume" accept="image/*"
+                                <input type="file" name="resume" id="resume" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
                                 <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
                                     <span class="text-lg mr-3">🖼️</span>
@@ -419,7 +421,7 @@ $post_max_size_bytes = $val;
                         <div class="relative">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Recommendation</label>
                             <div class="relative group">
-                                <input type="file" name="recommendation" id="recommendation" accept="image/*"
+                                <input type="file" name="recommendation" id="recommendation" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
                                 <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
                                     <span class="text-lg mr-3">🖼️</span>
@@ -430,7 +432,7 @@ $post_max_size_bytes = $val;
                         <div class="relative">
                             <label class="block text-sm font-semibold text-slate-700 mb-2">Endorsement</label>
                             <div class="relative group">
-                                <input type="file" name="endorsement" id="endorsement" accept="image/*"
+                                <input type="file" name="endorsement" id="endorsement" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
                                 <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
                                     <span class="text-lg mr-3">🖼️</span>
@@ -509,7 +511,11 @@ $post_max_size_bytes = $val;
                 // Maintain a small buffer (approx 500KB) for other text/form fields
                 if (totalSize > (maxPayloadSize - 500000)) {
                     e.preventDefault();
-                    alert("Upload error: The total size of your files (" + (totalSize / 1048576).toFixed(2) + " MB) is too large. Please reduce the file sizes so the total form is under " + (maxPayloadSize / 1048576).toFixed(2) + " MB.");
+                    AppDialog.notice({
+                        title: 'Your files are too large',
+                        message: 'The files you chose add up to ' + (totalSize / 1048576).toFixed(2) + ' MB. Please use smaller files so that everything together is under ' + (maxPayloadSize / 1048576).toFixed(2) + ' MB.',
+                        tone: 'warning'
+                    });
                 }
             });
 

@@ -25,23 +25,34 @@ require_once APP_PATH . '/views/layouts/header.php';
             </div>
 
             <!-- Search Form -->
-            <div class="max-w-4xl mx-auto mb-20 px-4">
-                <div class="bg-optimum-gray p-2 md:p-3 shadow-2xl relative border border-gray-100 group/track-container">
-                    <div class="absolute -top-3 -left-3 md:-top-4 md:-left-4 w-10 h-10 md:w-12 md:h-12 bg-optimum-red flex items-center justify-center text-white text-base md:text-xl shadow-lg">
-                        <i class="fas fa-search"></i>
-                    </div>
-                    <form id="track-form" method="POST" action="" class="flex flex-col md:flex-row items-stretch gap-4">
-                        <input type="hidden" name="csrf_token" value="<?php echo escape_output(generate_csrf_token(), 'attr'); ?>">
-                        <div class="flex-1 relative flex flex-col justify-center min-w-0">
-                            <input type="text" name="identifier" required 
-                                   maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"
-                                   value="<?php echo escape_output($identifier ?? '', 'attr'); ?>"
-                                   placeholder="10-CHARACTER REFERENCE NUMBER"
-                                   class="w-full bg-white px-6 py-4 md:px-8 md:py-6 text-[11px] font-black uppercase tracking-widest focus:outline-none border-l-4 border-transparent focus:border-optimum-red transition-all text-optimum-dark placeholder:text-slate-400">
+            <div class="max-w-xl mx-auto mb-16 px-4">
+                <div class="bg-white shadow-2xl border border-gray-100 p-6 md:p-10">
+                    <div class="flex items-center gap-4 mb-8">
+                        <div class="w-12 h-12 bg-optimum-red flex items-center justify-center text-white text-lg flex-shrink-0">
+                            <i class="fas fa-search"></i>
                         </div>
-                        <button type="submit" 
-                                class="px-8 py-4 md:px-12 md:py-6 bg-optimum-dark text-white font-black uppercase tracking-[0.2em] hover:bg-optimum-red transition-colors whitespace-nowrap shadow-lg">
-                            CHECK STATUS
+                        <div>
+                            <h2 class="text-lg font-black text-optimum-dark uppercase tracking-wide">Check your request</h2>
+                            <p class="text-sm text-slate-500">Enter the reference number you received.</p>
+                        </div>
+                    </div>
+
+                    <form id="track-form" method="POST" action="" class="flex flex-col gap-6" novalidate>
+                        <input type="hidden" name="csrf_token" value="<?php echo escape_output(generate_csrf_token(), 'attr'); ?>">
+
+                        <div>
+                            <label for="track-identifier" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Reference number</label>
+                            <input type="text" id="track-identifier" name="identifier" required
+                                   maxlength="16" pattern="([A-Fa-f0-9]{10}|[A-Fa-f0-9]{16})" autocomplete="off"
+                                   value="<?php echo escape_output($identifier ?? '', 'attr'); ?>"
+                                   placeholder="e.g. A1B2C3D4E5"
+                                   class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold uppercase tracking-widest text-optimum-dark placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">
+                            <p class="mt-2 text-xs text-slate-500">10 characters (letters A-F and numbers 0-9), shown after you submitted your request.</p>
+                        </div>
+
+                        <button type="submit"
+                                class="w-full px-8 py-4 bg-optimum-dark text-white font-black uppercase tracking-[0.2em] hover:bg-optimum-red transition-colors shadow-lg">
+                            Check status
                         </button>
                     </form>
                 </div>
@@ -107,6 +118,12 @@ require_once APP_PATH . '/views/layouts/header.php';
                                            class="text-[10px] font-black text-optimum-red uppercase tracking-widest hover:underline">
                                             <i class="fas fa-info-circle mr-1"></i> View Notice
                                         </button>
+                                        <?php if (is_reference_number((string) $identifier)): ?>
+                                        <a href="<?php echo escape_output(base_url('client/details?ref=' . $identifier), 'attr'); ?>"
+                                           class="text-[10px] font-black text-slate-700 uppercase tracking-widest hover:text-optimum-red hover:underline">
+                                            <i class="fas fa-file-alt mr-1"></i> View full details
+                                        </a>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>
@@ -143,6 +160,12 @@ require_once APP_PATH . '/views/layouts/header.php';
                                    class="text-[9px] font-black text-optimum-red uppercase tracking-widest hover:underline">
                                     View Notice
                                 </button>
+                                <?php if (is_reference_number((string) $identifier)): ?>
+                                <a href="<?php echo escape_output(base_url('client/details?ref=' . $identifier), 'attr'); ?>"
+                                   class="text-[9px] font-black text-slate-700 uppercase tracking-widest hover:text-optimum-red hover:underline">
+                                    View full details
+                                </a>
+                                <?php endif; ?>
                             </div>
                         </div>
                         
@@ -275,9 +298,8 @@ require_once APP_PATH . '/views/layouts/header.php';
         }
 
         #track-form input.error {
-            border-left-color: #dc2626 !important;
+            border-color: #dc2626 !important;
             background-color: #fef2f2 !important;
-            box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.2) !important;
         }
 
         .scroll-reveal {

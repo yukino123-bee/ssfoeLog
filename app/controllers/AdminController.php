@@ -112,6 +112,8 @@ class AdminController {
             redirect(base_url('admin/requests'));
         }
 
+        $this->audit('REQUEST_VIEWED', ['reference' => $request['reference_number'] ?? ''], 'request', (int) $id);
+
         $logs = [];
         $logRes = $requestModel->getLogsByRequestId($id);
         if ($logRes) {
@@ -135,7 +137,8 @@ class AdminController {
             if ($action === 'toggle_maintenance') {
                 $mode = isset($_POST['maintenance']) && $_POST['maintenance'] === 'on' ? '1' : '0';
                 file_put_contents(ROOT_PATH . '/storage/maintenance.flag', $mode);
-                $_SESSION['success_message'] = $mode === '1' ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.';
+                $this->audit($mode === '1' ? 'WEBSITE_PAUSED' : 'WEBSITE_REOPENED');
+                $_SESSION['success_message'] = $mode === '1' ? 'The public website is now paused. Applicants will see a "we will be back soon" message.' : 'The public website is open again.';
             }
 
             header('Location: ' . base_url('admin/system-status'));
@@ -144,8 +147,199 @@ class AdminController {
 
         $maintenanceMode = file_exists(ROOT_PATH . '/storage/maintenance.flag') && file_get_contents(ROOT_PATH . '/storage/maintenance.flag') === '1';
 
-        $title = 'System Status - ' . APP_NAME;
+        $title = 'Website Settings - ' . APP_NAME;
         require_once APP_PATH . '/views/admin/system_status.php';
+    }
+
+    // ---------------------------------------------------------------------
+    // Database backup & recovery (logic in app/helpers/backup.php)
+    // ---------------------------------------------------------------------
+
+    /** Record an admin action for the Account Security activity log (no personal data in details). */
+    private function audit(string $action, array $details = [], string $type = 'admin', int $id = 0): void {
+        audit_event((int) ($_SESSION['user_id'] ?? 0), $action, $details, $type, $id);
+    }
+
+    private function auditBackup(string $action, array $details): void {
+        try {
+            require_once APP_PATH . '/models/AuditLog.php';
+            (new AuditLog())->log((int) ($_SESSION['user_id'] ?? 0) ?: null, $action, 'database_backup', null, json_encode($details));
+        } catch (\Throwable $e) {
+            error_log('Backup audit log failed: ' . $e->getMessage());
+        }
+    }
+
+    public function backups() {
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $backups = backup_list();
+        $dbInfo = ['name' => DB_NAME, 'tables' => 0, 'size' => 0];
+        try {
+            $db = get_db_connection();
+            $stmt = $db->prepare("SELECT COUNT(*) AS t, COALESCE(SUM(data_length + index_length), 0) AS s FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'");
+            $stmt->execute();
+            if ($row = $stmt->get_result()->fetch_assoc()) {
+                $dbInfo['tables'] = (int) $row['t'];
+                $dbInfo['size'] = (int) $row['s'];
+            }
+        } catch (\Throwable $e) {
+            error_log('Backups page: could not read database size: ' . $e->getMessage());
+        }
+
+        $title = 'Backup & Restore - ' . APP_NAME;
+        require_once APP_PATH . '/views/admin/backups.php';
+    }
+
+    public function createBackup() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            redirect(base_url('admin/backups'));
+        }
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $result = backup_create('manual');
+        if ($result['ok']) {
+            $_SESSION['success_message'] = 'Your backup was saved successfully.';
+            $this->auditBackup('BACKUP_CREATED', ['file' => $result['file']]);
+        } else {
+            error_log('Backup failed: ' . $result['error']);
+            $_SESSION['error_message'] = 'The backup could not be saved. Please try again, and contact your IT support if it keeps happening.';
+        }
+        redirect(base_url('admin/backups'));
+    }
+
+    public function downloadBackup() {
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $name = is_string($_GET['file'] ?? null) ? $_GET['file'] : '';
+        $path = backup_path($name);
+        if ($path === null) {
+            http_response_code(404);
+            exit('Backup not found.');
+        }
+
+        $this->auditBackup('BACKUP_DOWNLOADED', ['file' => $name]);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/octet-stream');
+        header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($name));
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
+    }
+
+    public function deleteBackup() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            redirect(base_url('admin/backups'));
+        }
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $name = is_string($_POST['file'] ?? null) ? $_POST['file'] : '';
+        if (backup_delete($name)) {
+            $_SESSION['success_message'] = 'The backup was deleted.';
+            $this->auditBackup('BACKUP_DELETED', ['file' => $name]);
+        } else {
+            $_SESSION['error_message'] = 'That backup could not be deleted.';
+        }
+        redirect(base_url('admin/backups'));
+    }
+
+    public function restoreBackup() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            redirect(base_url('admin/backups'));
+        }
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $name = is_string($_POST['file'] ?? null) ? $_POST['file'] : '';
+        $confirm = is_string($_POST['confirm'] ?? null) ? trim($_POST['confirm']) : '';
+        $path = backup_path($name);
+
+        if ($path === null) {
+            $_SESSION['error_message'] = 'That backup could not be found.';
+        } elseif (strtoupper($confirm) !== 'RESTORE') {
+            $_SESSION['error_message'] = 'Nothing was changed. To restore, type the word RESTORE in the box.';
+        } else {
+            $result = backup_restore($path);
+            if ($result['ok']) {
+                $_SESSION['success_message'] = 'Done! Your information was restored from the backup. A safety copy of what you had before is saved in the list below, in case you need to undo this.';
+            } else {
+                error_log('Restore failed: ' . $result['error']);
+                $_SESSION['error_message'] = 'The restore could not be completed.'
+                    . (!empty($result['pre_restore']) ? ' A safety copy of your information from before is saved in the list below.' : ' Nothing was changed.')
+                    . ' Please contact your IT support.';
+            }
+            $this->auditBackup($result['ok'] ? 'BACKUP_RESTORED' : 'BACKUP_RESTORE_FAILED', ['file' => $name, 'pre_restore' => $result['pre_restore'] ?? null]);
+        }
+        redirect(base_url('admin/backups'));
+    }
+
+    public function uploadBackup() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            redirect(base_url('admin/backups'));
+        }
+        require_once APP_PATH . '/helpers/backup.php';
+
+        $file = $_FILES['backup_file'] ?? null;
+        $maxBytes = 200 * 1024 * 1024;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $_SESSION['error_message'] = 'The file could not be added. It may be too large. Please try again or ask your IT support for help.';
+        } elseif (!is_uploaded_file($file['tmp_name']) || $file['size'] <= 0 || $file['size'] > $maxBytes) {
+            $_SESSION['error_message'] = 'That file is empty or too large (the limit is 200 MB).';
+        } else {
+            $check = backup_validate_file($file['tmp_name']);
+            if (!$check['ok']) {
+                error_log('Backup upload rejected: ' . $check['error']);
+                $_SESSION['error_message'] = 'That file is not a complete backup made by this system, so it was not added.';
+            } else {
+                $name = 'cas_backup_' . date('Ymd_His') . '_uploaded.sql';
+                for ($i = 2; file_exists(backup_dir() . '/' . $name); $i++) {
+                    $name = 'cas_backup_' . date('Ymd_His') . '_uploaded_' . $i . '.sql';
+                }
+                if (move_uploaded_file($file['tmp_name'], backup_dir() . '/' . $name)) {
+                    @chmod(backup_dir() . '/' . $name, 0640);
+                    $_SESSION['success_message'] = 'The backup was added to your list. Press "Restore" next to it if you want to use it.';
+                    $this->auditBackup('BACKUP_UPLOADED', ['file' => $name]);
+                } else {
+                    $_SESSION['error_message'] = 'The file could not be saved. Please try again.';
+                }
+            }
+        }
+        redirect(base_url('admin/backups'));
+    }
+
+    /** Reporting period from the query string (Y-m-d dates, swapped if reversed). */
+    private function reportPeriod(): array {
+        $from = is_string($_GET['date_from'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_from']) ? $_GET['date_from'] : '';
+        $to = is_string($_GET['date_to'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date_to']) ? $_GET['date_to'] : '';
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        return [$from, $to];
+    }
+
+    private function filterByPeriod(array $rows, string $from, string $to): array {
+        if ($from === '' && $to === '') {
+            return $rows;
+        }
+        return array_values(array_filter($rows, function ($r) use ($from, $to) {
+            $day = substr((string) ($r['created_at'] ?? ''), 0, 10);
+            return ($from === '' || $day >= $from) && ($to === '' || $day <= $to);
+        }));
+    }
+
+    private function reportPeriodText(string $from, string $to): string {
+        $fmt = fn($d) => date('F j, Y', strtotime($d));
+        if ($from !== '' && $to !== '') {
+            return $fmt($from) . ' to ' . $fmt($to);
+        }
+        if ($from !== '') {
+            return 'From ' . $fmt($from);
+        }
+        if ($to !== '') {
+            return 'Up to ' . $fmt($to);
+        }
+        return 'All dates';
     }
 
     public function reports() {
@@ -171,6 +365,9 @@ class AdminController {
                 $all_requests[] = $row;
             }
         }
+
+        [$date_from, $date_to] = $this->reportPeriod();
+        $all_requests = $this->filterByPeriod($all_requests, $date_from, $date_to);
 
         $report_type = $_GET['report_type'] ?? 'individual';
 
@@ -233,6 +430,9 @@ class AdminController {
             }
         }
         
+        [$date_from, $date_to] = $this->reportPeriod();
+        $all_requests = $this->filterByPeriod($all_requests, $date_from, $date_to);
+
         $data = $all_requests;
         if ($report_type === 'individual' && !empty($_GET['search'])) {
             $s = $_GET['search'];
@@ -245,6 +445,51 @@ class AdminController {
             $data = array_values(array_filter($data, fn($r) => $r['status'] === $_GET['prog_status']));
         }
         $filename = 'communifund_assistance_' . $report_type . '_report_' . date('Y-m-d');
+        require_once APP_PATH . '/helpers/report_pdf.php';
+        $reportNo = report_new_number();
+        $this->audit('DATA_EXPORTED', ['what' => 'Applications report', 'report' => (string) $report_type, 'format' => (string) $format, 'rows' => count($data), 'report_no' => $reportNo]);
+        if ($format === 'pdf') {
+            $filters = $report_type === 'program'
+                ? 'Program: ' . (($_GET['program'] ?? 'all') === 'all' || empty($_GET['program']) ? 'All' : ucfirst((string) $_GET['program']))
+                    . '; Status: ' . (($_GET['prog_status'] ?? 'all') === 'all' || empty($_GET['prog_status']) ? 'All' : report_status_label((string) $_GET['prog_status']))
+                : (!empty($_GET['search']) ? 'Name or email contains: "' . mb_substr((string) $_GET['search'], 0, 60) . '"' : 'None (all applicants)');
+            $blank = ['total' => 0, 'pending' => 0, 'approved' => 0, 'rejected' => 0, 'completed' => 0];
+            $summary = ['programs' => [], 'totals' => $blank];
+            foreach (['educational', 'medical', 'burial', 'employment', 'transportation'] as $pt) {
+                $summary['programs'][$pt] = $blank;
+            }
+            foreach ($data as $r) {
+                $pt = $r['request_type'] ?? '';
+                if (!isset($summary['programs'][$pt])) {
+                    continue;
+                }
+                $summary['programs'][$pt]['total']++;
+                $summary['totals']['total']++;
+                if (isset($blank[$r['status'] ?? ''])) {
+                    $summary['programs'][$pt][$r['status']]++;
+                    $summary['totals'][$r['status']]++;
+                }
+            }
+            $bytes = report_pdf_build([
+                'office' => app_env('REPORT_OFFICE_NAME', APP_NAME),
+                'office_sub' => app_env('REPORT_OFFICE_SUBTITLE', 'Assistance Programs Office'),
+                'title' => $report_type === 'program' ? 'Applications by Program Report' : 'Individual Applicant Report',
+                'number' => $reportNo,
+                'period' => $this->reportPeriodText($date_from, $date_to),
+                'filters' => $filters,
+                'generated_at' => date('F j, Y \a\t g:i A'),
+                'generated_by' => (string) ($_SESSION['user_fullname'] ?? 'Administrator'),
+            ], $summary, $data);
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . $reportNo . '_' . $report_type . '.pdf"');
+            header('Content-Length: ' . strlen($bytes));
+            header('X-Content-Type-Options: nosniff');
+            echo $bytes;
+            exit;
+        }
         if ($format === 'html') {
             $title = "Exported Report - " . APP_NAME;
             require_once APP_PATH . '/views/admin/report_export_view.php';
@@ -262,9 +507,9 @@ class AdminController {
             echo '</tr></thead><tbody>';
             foreach ($data as $row) {
                 echo '<tr>';
-                echo '<td style="padding:5px 10px;">'.$row['id'].'</td>';
-                echo '<td style="padding:5px 10px;">'.htmlspecialchars($row['fullname']).'</td>';
-                echo '<td style="padding:5px 10px;">'.htmlspecialchars($row['email']).'</td>';
+                echo '<td style="padding:5px 10px;">'.(int) $row['id'].'</td>';
+                echo '<td style="padding:5px 10px;">'.htmlspecialchars(spreadsheet_safe_value($row['fullname'])).'</td>';
+                echo '<td style="padding:5px 10px;">'.htmlspecialchars(spreadsheet_safe_value($row['email'])).'</td>';
                 echo '<td style="padding:5px 10px;">'.htmlspecialchars(ucfirst($row['request_type'])).'</td>';
                 echo '<td style="padding:5px 10px;">'.htmlspecialchars(ucfirst($row['status'])).'</td>';
                 echo '<td style="padding:5px 10px;">'.htmlspecialchars(date('M d, Y', strtotime($row['created_at']))).'</td>';
@@ -294,10 +539,11 @@ class AdminController {
         $dateFilter = $_GET['date'] ?? '';
         
         $where = "1=1";
-        if (!empty($dateFilter)) {
-            $where .= " AND DATE(l.created_at) = '" . $db->real_escape_string($dateFilter) . "'";
+        $dateValid = is_string($dateFilter) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFilter);
+        if ($dateValid) {
+            $where .= " AND DATE(l.created_at) = ?";
         }
-        
+
         $sql = "SELECT l.id, l.created_at, r.fullname as applicant, r.request_type, 
                        u.fullname as admin_name, l.status_from as old_status, l.status_to as new_status, l.remarks
                 FROM request_logs l
@@ -306,9 +552,15 @@ class AdminController {
                 WHERE $where
                 ORDER BY l.created_at DESC";
                 
-        $res = $db->query($sql);
+        $stmt = $db->prepare($sql);
+        if ($dateValid) {
+            $stmt->bind_param('s', $dateFilter);
+        }
+        $stmt->execute();
+        $res = $stmt->get_result();
 
         $filename = 'communifund_assistance_request_logs_' . date('Y-m-d_H-i-s') . '.csv';
+        $this->audit('DATA_EXPORTED', ['what' => 'Status change history', 'format' => 'csv', 'rows' => $res ? $res->num_rows : 0]);
 
         header('Content-Type: text/csv');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
@@ -350,12 +602,29 @@ class AdminController {
             $requestModel = new Request();
             
             // Get request details before updating
-            $request = $requestModel->getById($id);
+            $request = $requestModel->getById((int) $id);
+            if (!$request) {
+                $_SESSION['error_message'] = "That request could not be found.";
+                redirect(base_url('admin/requests'));
+            }
             $oldStatus = $request['status'] ?? null;
-            
-            if ($requestModel->updateStatus($id, $status)) {
+            $labels = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'completed' => 'Reviewed'];
+
+            if ($status === $oldStatus) {
+                $_SESSION['success_message'] = 'This application is already marked ' . ($labels[$status] ?? 'with that status') . '. Nothing was changed and the applicant was not contacted again.';
+                header('Location: ' . base_url('admin/requests/view?id=' . (int) $id));
+                exit;
+            }
+            if (!in_array($status, Request::allowedNextStatuses($oldStatus), true)) {
+                $_SESSION['error_message'] = 'An application that is ' . ($labels[$oldStatus] ?? 'in this state') . ' cannot be changed to ' . ($labels[$status] ?? 'that status') . '.';
+                header('Location: ' . base_url('admin/requests/view?id=' . (int) $id));
+                exit;
+            }
+
+            if ($requestModel->changeStatus((int) $id, $oldStatus, $status)) {
                 // Log the change
                 $requestModel->logStatusChange($id, $adminId, $oldStatus, $status, $remarks);
+                audit_event((int) $adminId, 'REQUEST_STATUS_CHANGED', ['from' => $oldStatus, 'to' => $status], 'request', (int) $id);
                 
                 $_SESSION['success_message'] = "Status updated successfully";
                 
@@ -370,19 +639,20 @@ class AdminController {
                 }
 
                 // SMS notification
-                $contactNumber = $request['contact'] ?? $request['phone'] ?? $request['driver_contact'] ?? null;
+                $reqDetails = is_string($request['details'] ?? null) ? json_decode($request['details'], true) : ($request['details'] ?? []);
+                $contactNumber = $request['contact'] ?? $request['phone'] ?? $reqDetails['contact'] ?? $reqDetails['phone'] ?? $reqDetails['driverContact'] ?? null;
                 if ($request && !empty($contactNumber) && defined('SMS_ENABLED') && SMS_ENABLED) {
                     require_once APP_PATH . '/helpers/sms.php';
                     notify_client_status_sms($contactNumber, $request['fullname'], $request['request_type'], $status, $request['reference_number'] ?? '');
                 }
             } else {
-                $_SESSION['error_message'] = "Failed to update status";
+                $_SESSION['error_message'] = "The status could not be changed. Someone else may have just updated this application - please check and try again.";
             }
         } else {
             $_SESSION['error_message'] = "Invalid request parameters";
         }
         
-        header('Location: ' . base_url('admin/requests/view?id=' . $id));
+        header('Location: ' . base_url('admin/requests/view?id=' . (int) $id));
         exit;
     }
 
@@ -421,6 +691,7 @@ class AdminController {
                 if (!empty($title) && !empty($content)) {
                     if ($announcementModel->create($title, $content, $priority, $audience)) {
                         $_SESSION['success_message'] = "Announcement created successfully!";
+                        $this->audit('ANNOUNCEMENT_CREATED', ['title' => mb_substr($title, 0, 100)]);
                     } else {
                         $_SESSION['error_message'] = "Failed to create announcement.";
                     }
@@ -431,6 +702,7 @@ class AdminController {
                 $id = (int)($_POST['id'] ?? 0);
                 if ($id && $announcementModel->delete($id)) {
                     $_SESSION['success_message'] = "Announcement deleted successfully!";
+                    $this->audit('ANNOUNCEMENT_DELETED', [], 'announcement', $id);
                 } else {
                     $_SESSION['error_message'] = "Failed to delete announcement.";
                 }
@@ -500,6 +772,7 @@ class AdminController {
 
             if ($announcementModel->update($id, $updateData)) {
                 $_SESSION['success_message'] = "Announcement updated successfully!";
+                $this->audit('ANNOUNCEMENT_UPDATED', ['title' => mb_substr((string) $title, 0, 100)], 'announcement', (int) $id);
             } else {
                 $_SESSION['error_message'] = "Failed to update announcement.";
             }
@@ -587,6 +860,7 @@ class AdminController {
 
         if ($programModel->create($programData)) {
             $_SESSION['success_message'] = "Program created successfully!";
+            $this->audit('PROGRAM_CREATED', ['name' => mb_substr((string) $name, 0, 100)]);
             redirect(base_url('admin/programs'));
         } else {
             $_SESSION['error_message'] = "Failed to create program.";
@@ -649,6 +923,7 @@ class AdminController {
 
         if ($programModel->update($id, $updateData)) {
             $_SESSION['success_message'] = "Program updated successfully!";
+            $this->audit('PROGRAM_UPDATED', ['name' => mb_substr((string) $name, 0, 100)], 'program', (int) $id);
             redirect(base_url('admin/programs'));
         } else {
             $_SESSION['error_message'] = "Failed to update program.";
@@ -675,6 +950,7 @@ class AdminController {
 
         if ($programModel->delete($id)) {
             $_SESSION['success_message'] = "Program deleted successfully!";
+            $this->audit('PROGRAM_DELETED', [], 'program', (int) $id);
         } else {
             $_SESSION['error_message'] = "Failed to delete program.";
         }
@@ -785,6 +1061,10 @@ class AdminController {
                 $stmt->execute();
             }
 
+            $changed = ['name'];
+            if ($emailChanged) { $changed[] = 'email'; }
+            if (!empty($password)) { $changed[] = 'password'; }
+            $this->audit(!empty($password) ? 'PASSWORD_CHANGED' : 'PROFILE_UPDATED', ['changed' => $changed], 'user', (int) $adminId);
             $_SESSION['success_message'] = "Profile updated successfully!";
         } else {
             $_SESSION['error_message'] = "Failed to update profile.";

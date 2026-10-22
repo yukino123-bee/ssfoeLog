@@ -20,47 +20,54 @@ require_once APP_PATH . '/views/layouts/header.php';
                     Request <span class="text-transparent" style="-webkit-text-stroke: 1px #111111;">Details</span>
                 </h1>
                 <p class="text-lg font-bold opacity-60">
-                    Enter your email, reference number, and category to view your application details.
+                    Enter your email and reference number to view your application details.
                 </p>
             </div>
 
             <!-- Search Form -->
-            <div class="max-w-4xl mx-auto mb-20 px-4">
-                <div class="bg-optimum-gray p-2 md:p-3 shadow-2xl relative border border-gray-100 group/track-container">
-                    <div class="absolute -top-3 -left-3 md:-top-4 md:-left-4 w-10 h-10 md:w-12 md:h-12 bg-optimum-red flex items-center justify-center text-white text-base md:text-xl shadow-lg">
-                        <i class="fas fa-search"></i>
+            <div class="max-w-xl mx-auto mb-16 px-4">
+                <div class="bg-white shadow-2xl border border-gray-100 p-6 md:p-10">
+                    <div class="flex items-center gap-4 mb-8">
+                        <div class="w-12 h-12 bg-optimum-red flex items-center justify-center text-white text-lg flex-shrink-0">
+                            <i class="fas fa-search"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-black text-optimum-dark uppercase tracking-wide">Find your application</h2>
+                            <p class="text-sm text-slate-500">Both fields are required.</p>
+                        </div>
                     </div>
-                    <form id="track-form" method="POST" action="" class="flex flex-col md:flex-row items-stretch gap-4">
+
+                    <form id="details-form" method="POST" action="" class="flex flex-col gap-6" novalidate>
                         <input type="hidden" name="csrf_token" value="<?php echo escape_output(generate_csrf_token(), 'attr'); ?>">
-                        <input type="email" name="email" required 
-                               placeholder="ENTER YOUR EMAIL" 
-                               value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>"
-                               class="flex-1 bg-white px-6 py-4 md:px-8 md:py-6 text-[11px] font-black uppercase tracking-widest focus:outline-none border-l-4 border-transparent focus:border-optimum-red transition-all text-optimum-dark placeholder:text-slate-400">
-                        <input type="text" name="reference" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"
-                               placeholder="REFERENCE NUMBER"
-                               value="<?php echo escape_output($_POST['reference'] ?? '', 'attr'); ?>"
-                               class="flex-1 bg-white px-6 py-4 md:px-8 md:py-6 text-[11px] font-black uppercase tracking-widest focus:outline-none border-l-4 border-transparent focus:border-optimum-red transition-all text-optimum-dark placeholder:text-slate-400">
-                        
-                        <div class="relative flex-1">
-                            <select name="category" required
-                                    class="w-full h-full appearance-none bg-white px-6 py-4 md:px-8 md:py-6 text-[11px] font-black uppercase tracking-widest focus:outline-none border-l-4 border-transparent focus:border-optimum-red transition-all text-optimum-dark cursor-pointer">
-                                <option value="" disabled <?php echo empty($_POST['category']) ? 'selected' : ''; ?>>SELECT CATEGORY</option>
-                                <option value="educational" <?php echo (isset($_POST['category']) && $_POST['category'] == 'educational') ? 'selected' : ''; ?>>Educational Assistance</option>
-                                <option value="medical" <?php echo (isset($_POST['category']) && $_POST['category'] == 'medical') ? 'selected' : ''; ?>>Medical Assistance</option>
-                                <option value="burial" <?php echo (isset($_POST['category']) && $_POST['category'] == 'burial') ? 'selected' : ''; ?>>Burial Assistance</option>
-                                <option value="employment" <?php echo (isset($_POST['category']) && $_POST['category'] == 'employment') ? 'selected' : ''; ?>>Employment Assistance</option>
-                                <option value="transportation" <?php echo (isset($_POST['category']) && $_POST['category'] == 'transportation') ? 'selected' : ''; ?>>Transportation Assistance</option>
-                            </select>
-                            <div class="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-slate-400">
-                                <i class="fas fa-chevron-down text-xs"></i>
-                            </div>
+
+                        <div>
+                            <label for="details-email" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Email address</label>
+                            <input type="email" id="details-email" name="email" required autocomplete="email"<?php echo (!empty($reference) && empty($email)) ? ' autofocus' : ''; ?>
+                                   placeholder="e.g. juan@example.com"
+                                   value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>"
+                                   class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold text-optimum-dark placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">
+                            <p class="mt-2 text-xs text-slate-500">The email you used when you applied.</p>
                         </div>
 
-                        <button type="submit" 
-                                class="px-8 py-4 md:px-12 md:py-6 bg-optimum-dark text-white font-black uppercase tracking-[0.2em] hover:bg-optimum-red transition-colors whitespace-nowrap shadow-lg">
-                            VIEW DETAILS
+                        <div>
+                            <label for="details-reference" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Reference number</label>
+                            <input type="text" id="details-reference" name="reference" required maxlength="16" pattern="([A-Fa-f0-9]{10}|[A-Fa-f0-9]{16})" autocomplete="off"
+                                   placeholder="e.g. A1B2C3D4E5"
+                                   value="<?php echo escape_output($reference ?? '', 'attr'); ?>"
+                                   class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold uppercase tracking-widest text-optimum-dark placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">
+                            <p class="mt-2 text-xs text-slate-500">10 characters (letters A-F and numbers 0-9).</p>
+                        </div>
+
+                        <button type="submit"
+                                class="w-full px-8 py-4 bg-optimum-dark text-white font-black uppercase tracking-[0.2em] hover:bg-optimum-red transition-colors shadow-lg">
+                            View details
                         </button>
                     </form>
+
+                    <div class="mt-8 flex gap-3 bg-slate-50 border border-slate-100 p-4 text-sm text-slate-600">
+                        <i class="fas fa-info-circle text-optimum-red mt-0.5"></i>
+                        <p>Your reference number was shown on the confirmation page right after you submitted your request, and it is included in any status-update email we send you. Lost it? Contact us from the <a href="<?php echo escape_output(base_url('client#contact'), 'attr'); ?>" class="font-bold text-optimum-red hover:underline">contact form</a>.</p>
+                    </div>
                 </div>
             </div>
 
@@ -80,7 +87,7 @@ require_once APP_PATH . '/views/layouts/header.php';
                             <i class="fas fa-folder-open"></i>
                         </div>
                         <h3 class="text-xl font-bold text-slate-800 mb-2">No Requests Found</h3>
-                        <p class="text-slate-500">We couldn't find any applications matching that email and category.</p>
+                        <p class="text-slate-500">We couldn't find any applications matching that email and reference number.</p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-8">
@@ -116,6 +123,7 @@ require_once APP_PATH . '/views/layouts/header.php';
                                 <div class="text-left md:text-right">
                                     <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Reference Number</p>
                                     <p class="text-base font-black text-slate-800 tracking-wider"><?php echo htmlspecialchars($req['reference_number']); ?></p>
+                                    <a href="<?php echo escape_output(base_url('client/application-pdf?request_id=' . (int) $req['id']), 'attr'); ?>" class="inline-block mt-2 mr-3 text-xs font-bold text-optimum-red hover:underline"><i class="fas fa-file-pdf mr-1"></i>Download application (PDF)</a>
                                     <?php if (($req['status'] ?? '') === 'approved'): ?>
                                         <a href="<?php echo escape_output(base_url('client/proof?id=' . (int) $req['id']), 'attr'); ?>" class="inline-block mt-2 text-xs font-bold text-optimum-red hover:underline">View proof of approval</a>
                                     <?php endif; ?>
@@ -172,6 +180,19 @@ require_once APP_PATH . '/views/layouts/header.php';
     
     <style>
         .tracking-super-wide { letter-spacing: 0.3em; }
+        #details-form .error-message {
+            margin-top: 0.5rem;
+            color: #dc2626;
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        #details-form input.error {
+            border-color: #dc2626;
+            background-color: #fef2f2;
+        }
     </style>
 
 <?php require_once APP_PATH . '/views/layouts/footer.php'; ?>

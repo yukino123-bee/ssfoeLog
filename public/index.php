@@ -25,6 +25,11 @@ define('ROOT_PATH', dirname(__DIR__));
 define('APP_PATH', ROOT_PATH . '/app');
 define('PUBLIC_PATH', ROOT_PATH . '/public');
 
+// Autoload Composer dependencies
+if (file_exists(ROOT_PATH . '/vendor/autoload.php')) {
+    require_once ROOT_PATH . '/vendor/autoload.php';
+}
+
 // ============================================================================
 // SECURITY: Apply security headers immediately
 // ============================================================================
@@ -41,6 +46,15 @@ require_once APP_PATH . '/helpers/password_validator.php';
 // Load configuration and constants
 require_once APP_PATH . '/config/database.php';
 require_once APP_PATH . '/config/constants.php';
+require_once APP_PATH . '/helpers/security.php';
+
+// Query-string values are always plain text in this app. An array such as ?search[]=x
+// would make string functions throw, so drop them before any controller runs.
+foreach ($_GET as $getKey => $getValue) {
+    if (is_array($getValue)) {
+        unset($_GET[$getKey]);
+    }
+}
 
 // Simple Router
 $routes = require_once ROOT_PATH . '/routes/web.php';
@@ -75,14 +89,21 @@ if (array_key_exists($path, $routes)) {
 
     // Execute Middlewares
     foreach ($middlewares as $mw) {
+        // A missing middleware must stop the request, never silently skip protection.
         $mwFile = APP_PATH . '/middleware/' . $mw . '.php';
-        if (file_exists($mwFile)) {
-            require_once $mwFile;
-            $mwFunction = $mw . '_middleware';
-            if (function_exists($mwFunction)) {
-                $mwFunction();
-            }
+        $mwFunction = $mw . '_middleware';
+        if (!preg_match('/^[a-z_]+$/', $mw) || !file_exists($mwFile)) {
+            error_log("Middleware not found: $mw");
+            http_response_code(500);
+            exit('Server configuration error.');
         }
+        require_once $mwFile;
+        if (!function_exists($mwFunction)) {
+            error_log("Middleware function not found: $mwFunction");
+            http_response_code(500);
+            exit('Server configuration error.');
+        }
+        $mwFunction();
     }
 
     try {

@@ -32,12 +32,12 @@
     <!-- Profile Card (Left Column) -->
     <div class="lg:col-span-1 space-y-8">
         <div class="bg-white/80 backdrop-blur-md rounded-2xl p-8 border border-gray-100 shadow-sm text-center relative overflow-hidden group">
-            <div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-r from-rose-500 to-indigo-600 opacity-90"></div>
+            <div class="absolute top-0 inset-x-0 h-24 bg-gradient-to-r from-rose-500 to-red-600 opacity-90"></div>
             
             <div class="relative z-10 mt-6 mb-4">
                 <?php $avatar_chars = strtoupper(mb_substr($admin['fullname'] ?? 'A', 0, 1)); ?>
                 <div class="w-24 h-24 mx-auto rounded-full bg-white p-1 shadow-lg shadow-gray-200/50">
-                    <div class="w-full h-full rounded-full bg-gradient-to-br from-rose-100 to-indigo-100 flex items-center justify-center text-rose-600 font-bold text-3xl border-2 border-white">
+                    <div class="w-full h-full rounded-full bg-gradient-to-br from-rose-100 to-red-100 flex items-center justify-center text-rose-600 font-bold text-3xl border-2 border-white">
                         <?php echo htmlspecialchars($avatar_chars); ?>
                     </div>
                 </div>
@@ -63,7 +63,7 @@
         <!-- Optional Stats or Info -->
         <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-6 shadow-sm border border-slate-700 relative overflow-hidden">
             <div class="absolute -right-6 -top-6 w-24 h-24 bg-rose-500/20 rounded-full blur-2xl"></div>
-            <div class="absolute -left-6 -bottom-6 w-24 h-24 bg-indigo-500/20 rounded-full blur-2xl"></div>
+            <div class="absolute -left-6 -bottom-6 w-24 h-24 bg-rose-500/20 rounded-full blur-2xl"></div>
             <h3 class="text-slate-300 text-[10px] font-bold uppercase tracking-widest mb-4">System Access</h3>
             <div class="space-y-4">
                 <div>

@@ -6,7 +6,7 @@
             <i class="fas fa-arrow-left"></i> Back to programs
         </a>
         <h1 class="text-3xl font-bold text-gray-900">Edit Program</h1>
-        <p class="mt-2 text-gray-500">Update the program configuration and details.</p>
+        <p class="mt-2 text-gray-500">Change the details of this program.</p>
     </div>
 
     <?php if (!empty($_SESSION['error_message'])): ?>
@@ -88,7 +88,7 @@
                 </div>
 
                 <div class="mt-6 pt-6 border-t border-gray-100">
-                    <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" onsubmit="return confirm('Are you sure you want to delete this program? This action cannot be undone.');">
+                    <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" data-confirm="This program and its settings will be removed. Applications already received are not deleted." data-confirm-title="Delete this program?" data-confirm-button="Yes, delete program" data-confirm-tone="danger">
                         <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
                         <input type="hidden" name="id" value="<?php echo (int)($program['id'] ?? 0); ?>">
                         <button type="submit" class="w-full rounded-xl bg-red-50 py-2.5 text-sm font-semibold text-red-800 border border-red-200 hover:bg-red-100 transition">

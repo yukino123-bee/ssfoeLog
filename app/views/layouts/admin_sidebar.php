@@ -2,9 +2,7 @@
 <aside class="fixed left-0 top-0 h-screen w-72 bg-rose-950 text-rose-200/70 flex flex-col border-r border-rose-900/50 z-50 transition-transform lg:translate-x-0 -translate-x-full duration-300 shadow-[4px_0_24px_-10px_rgba(0,0,0,0.5)]" id="admin-sidebar">
     <!-- Brand Logo -->
     <a href="<?php echo base_url('admin/dashboard'); ?>" class="flex items-center space-x-3 px-6 py-5 border-b border-rose-900/50 group shrink-0">
-        <div class="w-9 h-9 bg-gradient-to-tr from-rose-500 to-red-600 rounded-lg flex items-center justify-center text-white text-sm shadow-md shadow-rose-900/20 border border-rose-400/20 group-hover:scale-105 transition-all duration-300">
-            <i class="fas fa-hand-holding-heart"></i>
-        </div>
+        <?php $logo_variant = 'gradient'; include APP_PATH . '/views/components/logo.php'; ?>
         <div class="flex flex-col">
             <span class="text-[17px] font-bold text-white leading-none tracking-tight font-sans">Communifund</span>
             <span class="text-[10px] font-bold text-rose-300 uppercase tracking-widest mt-1 opacity-80">Console</span>
@@ -75,7 +73,15 @@
             <div class="space-y-1.5">
                 <a href="<?php echo base_url('admin/system-status'); ?>" class="<?php echo nav_class('system-status', $uri); ?>">
                     <i class="fas fa-server text-base opacity-80 group-hover:opacity-100 transition-opacity"></i>
-                    <span class="text-sm">System Status</span>
+                    <span class="text-sm">Website Settings</span>
+                </a>
+                <a href="<?php echo base_url('admin/backups'); ?>" class="<?php echo nav_class('backups', $uri); ?>">
+                    <i class="fas fa-database text-base opacity-80 group-hover:opacity-100 transition-opacity"></i>
+                    <span class="text-sm">Backup &amp; Restore</span>
+                </a>
+                <a href="<?php echo base_url('admin/security'); ?>" class="<?php echo nav_class('security', $uri); ?>">
+                    <i class="fas fa-user-shield text-base opacity-80 group-hover:opacity-100 transition-opacity"></i>
+                    <span class="text-sm">Account Security</span>
                 </a>
                 <form method="POST" action="<?php echo base_url('logout'); ?>" class="mt-4">
                     <input type="hidden" name="csrf_token" value="<?php echo escape_output(generate_csrf_token(), 'attr'); ?>">

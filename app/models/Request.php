@@ -39,7 +39,7 @@ class Request {
                     $detail = $stmt_detail->get_result()->fetch_assoc();
                     if ($detail) {
                         unset($detail['id'], $detail['request_id']);
-                        $master['details'] = json_encode($detail);
+                        $master['details'] = $this->mergeDetails($master['details'] ?? '', $detail);
                     } else {
                         $master['details'] = !empty($master['details']) ? $master['details'] : json_encode([]);
                     }
@@ -75,12 +75,49 @@ class Request {
                 $detail = $detailStmt->get_result()->fetch_assoc();
                 if ($detail) {
                     unset($detail['id'], $detail['request_id']);
-                    $master['details'] = json_encode($detail);
+                    $master['details'] = $this->mergeDetails($master['details'] ?? '', $detail);
                 }
             }
         }
         unset($master);
         return $results;
+    }
+
+    public function getByEmailAndReferenceWithDetails($email, $reference) {
+        $stmt = $this->db->prepare(
+            "SELECT * FROM requests WHERE LOWER(email) = LOWER(?) AND reference_number = ? LIMIT 1"
+        );
+        $stmt->bind_param("ss", $email, $reference);
+        $stmt->execute();
+        $results = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+        $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
+        foreach ($results as &$master) {
+            if (!in_array($master['request_type'], $allowedTypes, true)) {
+                continue;
+            }
+            $table = 'req_' . $master['request_type'];
+            $detailStmt = $this->db->prepare("SELECT * FROM $table WHERE request_id = ?");
+            if ($detailStmt) {
+                $detailStmt->bind_param('i', $master['id']);
+                $detailStmt->execute();
+                $detail = $detailStmt->get_result()->fetch_assoc();
+                if ($detail) {
+                    unset($detail['id'], $detail['request_id']);
+                    $master['details'] = $this->mergeDetails($master['details'] ?? '', $detail);
+                }
+            }
+        }
+        unset($master);
+        return $results;
+    }
+
+    /** The master row exactly as submitted (details JSON untouched). */
+    public function getRawById($id) {
+        $stmt = $this->db->prepare("SELECT * FROM requests WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc();
     }
 
     public function getByIdentifier($identifier) {
@@ -197,16 +234,27 @@ class Request {
         // One detail table per program (matches database/complete_schema.sql)
         $table = "req_" . strtolower($type);
         
+        $seen = [];
         $fields = ['request_id'];
         $values = [$request_id];
         $types = 'i';
         
+        // Only columns that really exist in this program's table, never id/request_id.
+        $columns = [];
+        $colRes = $this->db->query("SHOW COLUMNS FROM `$table`");
+        while ($colRes && ($col = $colRes->fetch_assoc())) {
+            $columns[$col['Field']] = true;
+        }
+        unset($columns['id'], $columns['request_id'], $columns['created_at'], $columns['updated_at']);
+
         foreach ($details as $key => $val) {
-            if ($val !== '' && $val !== null) {
-                // Ensure key is safe from SQL injection
-                $safeKey = preg_replace('/[^a-zA-Z0-9_]/', '', $key);
-                $fields[] = $safeKey;
-                $values[] = $val;
+            if (!is_string($key) || !isset($columns[$key]) || isset($seen[$key])) {
+                continue;
+            }
+            if ($val !== '' && $val !== null && is_scalar($val)) {
+                $seen[$key] = true;
+                $fields[] = '`' . $key . '`';
+                $values[] = (string) $val;
                 $types .= 's';
             }
         }
@@ -223,6 +271,34 @@ class Request {
         return $stmt->execute();
     }
 
+    /**
+     * Which statuses an application may move to from its current one.
+     * Pending is the only open state; a decision can be marked Reviewed afterwards,
+     * and a rejection can be reopened. Approved and Reviewed cannot be undone.
+     */
+    public static function allowedNextStatuses($current): array {
+        $map = [
+            'pending'   => ['approved', 'rejected', 'completed'],
+            'approved'  => ['completed'],
+            'rejected'  => ['pending'],
+            'completed' => [],
+        ];
+        return $map[$current] ?? [];
+    }
+
+    /**
+     * Move an application from one status to another only if it still has the status
+     * the admin was looking at, so two admins cannot both trigger a notification.
+     */
+    public function changeStatus($id, $from, $to): bool {
+        if (!in_array($to, self::allowedNextStatuses($from), true)) {
+            return false;
+        }
+        $stmt = $this->db->prepare("UPDATE requests SET status = ? WHERE id = ? AND status = ?");
+        $stmt->bind_param("sis", $to, $id, $from);
+        return $stmt->execute() && $stmt->affected_rows === 1;
+    }
+
     public function updateStatus($id, $status) {
         // Whitelist allowed statuses
         $allowed = ['pending', 'approved', 'rejected', 'completed'];
@@ -232,6 +308,25 @@ class Request {
         $stmt = $this->db->prepare("UPDATE requests SET status = ? WHERE id = ?");
         $stmt->bind_param("si", $status, $id);
         return $stmt->execute();
+    }
+
+    /**
+     * Combine the answers saved as JSON on the request with the program table row.
+     * Answers that have no column in the program table (for example an extra upload)
+     * are kept; a filled-in column wins over the JSON copy. Returns JSON text.
+     */
+    private function mergeDetails($storedJson, array $tableRow): string {
+        unset($tableRow['id'], $tableRow['request_id']);
+        $stored = is_string($storedJson) ? json_decode($storedJson, true) : null;
+        $merged = is_array($stored) ? $stored : [];
+        foreach ($tableRow as $key => $value) {
+            if ($value !== null && $value !== '') {
+                $merged[$key] = $value;
+            } elseif (!array_key_exists($key, $merged)) {
+                $merged[$key] = $value;
+            }
+        }
+        return json_encode($merged);
     }
 
     public function getById($id) {
@@ -259,7 +354,7 @@ class Request {
 
                 if ($detail) {
                     unset($detail['id'], $detail['request_id']);
-                    $master['details'] = json_encode($detail);
+                    $master['details'] = $this->mergeDetails($master['details'] ?? '', $detail);
                 } else {
                     $master['details'] = !empty($master['details']) ? $master['details'] : json_encode([]);
                 }
@@ -470,6 +565,32 @@ class Request {
         $stmt->execute();
         $result = $stmt->get_result()->fetch_assoc();
         return $result['count'] > 0;
+    }
+
+    /**
+     * Aggregate, non-personal figures for the public landing page.
+     * approval_rate is the share of decided requests (approved/completed vs rejected); null when none decided.
+     */
+    public function getPublicStats() {
+        $stats = ['members_supported' => 0, 'total_requests' => 0, 'approval_rate' => null];
+
+        $res = $this->db->query(
+            "SELECT COUNT(*) AS total,
+                    COUNT(DISTINCT CASE WHEN status IN ('approved','completed') THEN LOWER(email) END) AS supported,
+                    SUM(status IN ('approved','completed')) AS granted,
+                    SUM(status = 'rejected') AS rejected
+             FROM requests"
+        );
+        if ($res && ($row = $res->fetch_assoc())) {
+            $stats['total_requests'] = (int) $row['total'];
+            $stats['members_supported'] = (int) $row['supported'];
+            $decided = (int) $row['granted'] + (int) $row['rejected'];
+            if ($decided > 0) {
+                $stats['approval_rate'] = (int) round(((int) $row['granted'] / $decided) * 100);
+            }
+        }
+
+        return $stats;
     }
 
     public function getPendingCount() {

@@ -39,7 +39,7 @@
                     <a href="<?php echo base_url('admin/announcements/edit?id=' . (int)($ann['id'] ?? 0)); ?>" class="rounded-lg p-2 text-gray-400 hover:bg-blue-50 hover:text-blue-600 transition" title="Edit">
                         <i class="fas fa-edit"></i>
                     </a>
-                    <form method="POST" action="<?php echo base_url('admin/announcements/delete'); ?>" class="inline" onsubmit="return confirm('Delete this announcement?');">
+                    <form method="POST" action="<?php echo base_url('admin/announcements/delete'); ?>" class="inline" data-confirm="It will no longer be shown to the public. This cannot be undone." data-confirm-title="Delete this announcement?" data-confirm-button="Yes, delete" data-confirm-tone="danger">
                         <input type="hidden" name="id" value="<?php echo (int)($ann['id'] ?? 0); ?>">
                         <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
                         <button type="submit" class="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 transition" title="Delete">

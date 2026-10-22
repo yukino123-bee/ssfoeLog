@@ -3,7 +3,7 @@
 <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
     <div>
         <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Programs</h1>
-        <p class="mt-1 text-gray-500 text-sm sm:text-base">Manage assistance programs and their configurations.</p>
+        <p class="mt-1 text-gray-500 text-sm sm:text-base">Add, change or remove the kinds of assistance people can apply for.</p>
     </div>
     <button type="button" onclick="openAddProgramModal()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-700 transition">
         <i class="fas fa-plus"></i> Add Program
@@ -20,7 +20,7 @@
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
     <?php if (!empty($allPrograms)): ?>
         <?php foreach ($allPrograms as $program): ?>
-            <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md hover:border-rose-100 transition-all group">
+            <div class="flex flex-col h-full rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md hover:border-rose-100 transition-all group">
                 <div class="flex items-start justify-between mb-4">
                     <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 group-hover:scale-105 transition-transform">
                         <i class="fas fa-<?php echo htmlspecialchars($program['icon'] ?? 'folder'); ?> text-lg"></i>
@@ -29,7 +29,7 @@
                         <a href="<?php echo base_url('admin/programs/edit?id=' . (int)$program['id']); ?>" class="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit">
                             <i class="fas fa-edit"></i>
                         </a>
-                        <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" class="inline" onsubmit="return confirm('Are you sure you want to delete this program?');">
+                        <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" class="inline" data-confirm="This program and its settings will be removed. Applications already received are not deleted." data-confirm-title="Delete this program?" data-confirm-button="Yes, delete program" data-confirm-tone="danger">
                             <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
                             <input type="hidden" name="id" value="<?php echo (int)$program['id']; ?>">
                             <button type="submit" class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete">
@@ -39,7 +39,7 @@
                     </div>
                 </div>
                 <h3 class="text-lg font-semibold text-gray-900 mb-1"><?php echo htmlspecialchars($program['name'] ?? ''); ?></h3>
-                <p class="text-sm text-gray-500 mb-4 line-clamp-2"><?php echo htmlspecialchars($program['description'] ?? 'No description'); ?></p>
+                <p class="text-sm text-gray-500 mb-4 line-clamp-2 min-h-[2.5rem]"><?php echo htmlspecialchars($program['description'] ?? 'No description'); ?></p>
                 <div class="mb-4">
                     <span class="<?php echo ($program['status'] === 'active' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-gray-100 text-gray-600 ring-gray-200'); ?> px-2.5 py-1 rounded-full text-xs font-semibold uppercase ring-1 inline-block">
                         <?php echo htmlspecialchars($program['status'] ?? 'active'); ?>
@@ -65,7 +65,7 @@
                         </div>
                     </div>
                 </div>
-                <a href="<?php echo base_url('admin/requests?type=' . urlencode($program['name'])); ?>" class="w-full block text-center rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100 transition">
+                <a href="<?php echo base_url('admin/requests?type=' . urlencode($program['name'])); ?>" class="mt-auto w-full block text-center rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100 transition">
                     View applications
                 </a>
             </div>
@@ -82,7 +82,7 @@
 </div>
 
 <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-    <h3 class="text-base font-semibold text-gray-900 mb-4">System program types</h3>
+    <h3 class="text-base font-semibold text-gray-900 mb-4">Main assistance types</h3>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
         <?php
         $systemPrograms = [

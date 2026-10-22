@@ -11,9 +11,9 @@ class User {
     }
 
     public function create($firstname, $lastname, $email, $password, $role = 'user') {
-        $fullname = "$firstname $lastname";
-        $stmt = $this->db->prepare("INSERT INTO users (firstname, lastname, fullname, email, password, role) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("ssssss", $firstname, $lastname, $fullname, $email, $password, $role);
+        $fullname = trim("$firstname $lastname");
+        $stmt = $this->db->prepare("INSERT INTO users (fullname, email, password, role) VALUES (?, ?, ?, ?)");
+        $stmt->bind_param("ssss", $fullname, $email, $password, $role);
         return $stmt->execute();
     }
 
@@ -23,7 +23,7 @@ class User {
         $types = "";
 
         foreach ($data as $key => $value) {
-            if (in_array($key, ['firstname', 'lastname', 'fullname', 'email', 'password', 'role', 'phone', 'address', 'profile_image'])) {
+            if (in_array($key, ['fullname', 'email', 'password', 'role', 'phone', 'address', 'profile_image'])) {
                 $fields[] = "$key = ?";
                 $values[] = $value;
                 $types .= "s";
@@ -70,6 +70,14 @@ class User {
     public function delete($id) {
         $stmt = $this->db->prepare("DELETE FROM users WHERE id = ?");
         $stmt->bind_param("i", $id);
+        return $stmt->execute();
+    }
+
+    // ---- Sign-in tracking ----------------------------------------------------
+
+    public function recordLogin($id, $ip) {
+        $stmt = $this->db->prepare("UPDATE users SET last_login_at = NOW(), last_login_ip = ? WHERE id = ?");
+        $stmt->bind_param("si", $ip, $id);
         return $stmt->execute();
     }
 }

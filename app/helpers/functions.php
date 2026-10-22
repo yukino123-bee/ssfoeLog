@@ -53,6 +53,13 @@ function validate_csrf_token($token) {
 }
 
 /**
+ * Reference numbers: 16 hex characters for new requests, 10 for older ones.
+ */
+function is_reference_number($value) {
+    return is_string($value) && preg_match('/^(?:[A-F0-9]{10}|[A-F0-9]{16})$/', $value) === 1;
+}
+
+/**
  * Validate input data
  */
 function validate_input($data, $rules) {
@@ -65,8 +72,16 @@ function validate_input($data, $rules) {
         if (isset($rule['email']) && $rule['email'] && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
             $errors[] = "$field must be a valid email.";
         }
+        if (!is_string($value) && !is_numeric($value)) {
+            $errors[] = "$field is not valid.";
+            continue;
+        }
+        $value = (string) $value;
         if (isset($rule['min_length']) && strlen($value) < $rule['min_length']) {
             $errors[] = "$field must be at least {$rule['min_length']} characters.";
+        }
+        if (isset($rule['max_length']) && strlen($value) > $rule['max_length']) {
+            $errors[] = "$field must be at most {$rule['max_length']} characters.";
         }
     }
     return $errors;
@@ -152,7 +167,12 @@ function maintenance_should_block_path($path) {
  * Beneficiary unlocked program applications (referral + PIN after admin approval).
  */
 function client_has_program_apply_access() {
-    return !empty($_SESSION['beneficiary_program_access']);
+    if (!empty($_SESSION['beneficiary_program_access'])) {
+        return true;
+    }
+    // A verified phone/email is valid for 2 hours.
+    return !empty($_SESSION['client_otp_verified'])
+        && (time() - (int) ($_SESSION['client_otp_verified_at'] ?? 0)) <= 7200;
 }
 
 /**
@@ -255,3 +275,14 @@ function has_announcements() {
     $db->close();
     return $has;
 }
+
+/**
+ * Safely retrieve client IP address
+ */
+if (!function_exists('get_client_ip')) {
+    function get_client_ip() {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        return filter_var($ip, FILTER_VALIDATE_IP) ?: '0.0.0.0';
+    }
+}
+

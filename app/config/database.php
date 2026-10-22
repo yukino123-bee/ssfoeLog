@@ -16,7 +16,8 @@ function app_env(string $key, ?string $default = null): ?string {
     }
 
     if ($values === null) {
-        $file = ROOT_PATH . '/.env';
+        $root = defined('ROOT_PATH') ? ROOT_PATH : dirname(__DIR__, 2);
+        $file = $root . '/.env';
         $values = is_file($file) ? (parse_ini_file($file, false, INI_SCANNER_RAW) ?: []) : [];
     }
 
@@ -27,7 +28,7 @@ define('DB_HOST', app_env('DB_HOST', '127.0.0.1'));
 define('DB_PORT', (int) app_env('DB_PORT', '3306'));
 define('DB_USER', app_env('DB_USER', 'communifund_assistance'));
 define('DB_PASS', app_env('DB_PASS', ''));
-define('DB_NAME', app_env('DB_NAME', 'communifund_assistance'));
+define('DB_NAME', app_env('DB_NAME', 'comunifund'));
 
 function get_db_connection() {
     if (in_array(strtolower((string) app_env('APP_ENV', 'local')), ['production', 'prod'], true) && DB_PASS === '') {
