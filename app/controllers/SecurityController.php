@@ -19,7 +19,12 @@ class SecurityController {
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $this->forgetDevices($user);
+            $action = is_string($_POST['security_action'] ?? null) ? $_POST['security_action'] : 'forget_devices';
+            if ($action === 'run_retention') {
+                $this->runRetention($user);
+            } else {
+                $this->forgetDevices($user);
+            }
             redirect(base_url('admin/security'));
         }
 
@@ -40,11 +45,46 @@ class SecurityController {
 
         $devices = mfa_list_devices($userId);
         $checkOn = device_check_enabled();
+        $encryptionOn = function_exists('crypto_encryption_enabled') && crypto_encryption_enabled();
+        $retentionPolicy = function_exists('retention_policy_config') ? retention_policy_config() : [];
         $lastLoginAt = $user['last_login_at'] ?? null;
         $lastLoginIp = $user['last_login_ip'] ?? null;
 
         $title = "Account Security - " . APP_NAME;
         require_once APP_PATH . '/views/admin/security.php';
+    }
+
+    /** Run data retention cleanup on demand (needs the current password). */
+    private function runRetention(array $user): void {
+        $userId = (int) $user['id'];
+        if (!rate_limit_key_allow('security-fail', (string) $userId, 5, 900, false)) {
+            $_SESSION['error_message'] = 'Too many wrong attempts. Please wait 15 minutes and try again.';
+            return;
+        }
+        $password = is_string($_POST['current_password'] ?? null) ? $_POST['current_password'] : '';
+        if (!password_verify($password, (string) $user['password'])) {
+            rate_limit_key_allow('security-fail', (string) $userId, 5, 900, true);
+            audit_event($userId, 'SECURITY_CHANGE_REFUSED', ['action' => 'run_retention']);
+            $_SESSION['error_message'] = 'Your password was not correct, so nothing was changed.';
+            return;
+        }
+
+        $result = retention_run(false, $userId);
+        $c = $result['counts'];
+        $summary = sprintf(
+            'Retention cleanup finished: %d log(s), %d OTP(s), %d expired device(s), %d backup(s), %d old request(s), %d document file(s) cleaned.',
+            $c['audit_logs_deleted'],
+            $c['otp_records_deleted'],
+            $c['expired_devices_deleted'],
+            $c['backups_pruned'],
+            $c['resolved_requests_purged'],
+            $c['document_files_deleted']
+        );
+        if ($result['ok']) {
+            $_SESSION['success_message'] = $summary;
+        } else {
+            $_SESSION['error_message'] = $summary . ' Some steps reported errors.';
+        }
     }
 
     /** Remove every remembered browser (needs the current password). */

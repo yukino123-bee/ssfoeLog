@@ -402,7 +402,7 @@ function pdf_notice_page(ApplicationPdf $pdf, string $label, string $message): v
 }
 
 /** Turn any supported raster image into a size-limited, flattened JPEG. @return array{file:string,w:int,h:int}|null */
-function pdf_prepare_image(string $path, string $workDir): ?array {
+function pdf_prepare_image(string $path, string $workDir, int $extraRotation = 0): ?array {
     if (!function_exists('imagecreatefromstring')) {
         return null;
     }
@@ -429,6 +429,17 @@ function pdf_prepare_image(string $path, string $workDir): ?array {
         }
     }
 
+    $extraRotation = (($extraRotation % 360) + 360) % 360;
+    if (in_array($extraRotation, [90, 180, 270], true)) {
+        // imagerotate uses counter-clockwise degrees; convert clockwise rotation
+        $ccw = (360 - $extraRotation) % 360;
+        $rotated = imagerotate($img, $ccw, 0);
+        if ($rotated) {
+            imagedestroy($img);
+            $img = $rotated;
+        }
+    }
+
     $w = imagesx($img);
     $h = imagesy($img);
     $scale = min(1, 1800 / max($w, $h));
@@ -445,8 +456,8 @@ function pdf_prepare_image(string $path, string $workDir): ?array {
     return $ok ? ['file' => $out, 'w' => $nw, 'h' => $nh] : null;
 }
 
-function pdf_add_image_page(ApplicationPdf $pdf, string $label, string $path, string $workDir): bool {
-    $prepared = pdf_prepare_image($path, $workDir);
+function pdf_add_image_page(ApplicationPdf $pdf, string $label, string $path, string $workDir, int $extraRotation = 0): bool {
+    $prepared = pdf_prepare_image($path, $workDir, $extraRotation);
     if (!$prepared) {
         return false;
     }
@@ -618,6 +629,15 @@ function pdf_compile_application(array $request): array {
                 $notes[] = $label . ': file missing';
                 continue;
             }
+            if (function_exists('crypto_decrypt_file_to_temp')) {
+                $decryptedFile = crypto_decrypt_file_to_temp($file, $workDir, 'file');
+                if ($decryptedFile === null) {
+                    pdf_notice_page($pdf, $label, 'This document could not be decrypted for PDF compilation.');
+                    $notes[] = $label . ': decryption failed';
+                    continue;
+                }
+                $file = $decryptedFile;
+            }
 
             $type = pdf_classify_file($file);
             $kind = $type['kind'] ?? 'unknown';
@@ -659,12 +679,233 @@ function pdf_compile_application(array $request): array {
             @unlink($tmp);
             throw new RuntimeException('Could not save the PDF.');
         }
+        if (function_exists('crypto_encrypt_file_in_place')) {
+            crypto_encrypt_file_in_place($target, 'file');
+        }
         @chmod($target, 0640);
 
         return ['ok' => true, 'path' => $target, 'pages' => $pdf->PageNo(), 'notes' => $notes];
     } catch (Throwable $e) {
         error_log('pdf_compile_application failed for ' . $reference . ': ' . $e->getMessage());
         return ['ok' => false, 'error' => 'The PDF could not be created.'];
+    } finally {
+        pdf_remove_dir($workDir);
+    }
+}
+
+/**
+ * Compile multiple (or all) residents' submitted application data and attached documents
+ * into ONE combined A4 PDF.
+ *
+ * @param array<int, array> $requests Full request rows (with decrypted details JSON) indexed or sequential
+ * @param array{title?:string,generated_by?:string,filters?:string,include_cover?:bool,items?:array<int,array{type:string,request_id:int,field?:string,rotation?:int}>} $options
+ * @return array{ok:bool,bytes?:string,pages?:int,residents?:int,error?:string}
+ */
+function pdf_compile_residents_bundle(array $requests, array $options = []): array {
+    @set_time_limit(300);
+    $workDir = pdf_temp_dir();
+
+    try {
+        $byId = [];
+        foreach ($requests as $req) {
+            if (!empty($req['id'])) {
+                $byId[(int) $req['id']] = $req;
+            }
+        }
+
+        // Build default ordered item list (summary + all attachments per resident) when none provided
+        $items = isset($options['items']) && is_array($options['items']) ? $options['items'] : null;
+        if ($items === null) {
+            $items = [];
+            foreach ($byId as $rid => $req) {
+                $items[] = ['type' => 'summary', 'request_id' => $rid, 'rotation' => 0];
+                $rows = program_detail_display_rows((string) ($req['details'] ?? '{}'), $rid);
+                foreach ($rows as $r) {
+                    if (($r['type'] ?? '') === 'file') {
+                        $detailsArr = json_decode((string) ($req['details'] ?? '{}'), true);
+                        $matchedField = '';
+                        if (is_array($detailsArr)) {
+                            foreach ($detailsArr as $k => $v) {
+                                if (is_string($k) && substr($k, -5) === '_path' && $v === ($r['value'] ?? '')) {
+                                    $matchedField = $k;
+                                    break;
+                                }
+                            }
+                        }
+                        if ($matchedField !== '') {
+                            $items[] = ['type' => 'file', 'request_id' => $rid, 'field' => $matchedField, 'rotation' => 0];
+                        }
+                    }
+                }
+            }
+        }
+
+        $includedIds = [];
+        foreach ($items as $it) {
+            $rid = (int) ($it['request_id'] ?? 0);
+            if ($rid > 0 && isset($byId[$rid])) {
+                $includedIds[$rid] = true;
+            }
+        }
+        $includedRequests = array_values(array_intersect_key($byId, $includedIds));
+
+        $pdf = new ApplicationPdf();
+        $pdf->refNumber = 'RESIDENTS-BUNDLE';
+        $pdf->SetCreator('Communifund Assistance System');
+        $pdf->SetAuthor((string) ($options['generated_by'] ?? 'Communifund Assistance System'));
+        $pdf->SetTitle((string) ($options['title'] ?? 'Residents Submitted Data Bundle'));
+        $pdf->SetMargins(15, 15, 15);
+        $pdf->SetAutoPageBreak(true, 18);
+        $pdf->AliasNbPages('{nb}');
+
+        // Optional bundle cover / directory page
+        $includeCover = $options['include_cover'] ?? (count($includedRequests) > 1);
+        if ($includeCover) {
+            $pdf->AddPage('P', 'A4');
+            $pdf->showFooter = true;
+            $bundleTitle = (string) ($options['title'] ?? 'Residents Submitted Data Export');
+            $sub = 'Generated ' . date('F j, Y \a\t g:i A')
+                . '  |  Total residents: ' . count($includedRequests)
+                . (!empty($options['filters']) ? '  |  ' . $options['filters'] : '');
+            pdf_heading($pdf, $bundleTitle, $sub);
+
+            $pdf->SetFont('Helvetica', 'B', 8.5);
+            $pdf->SetFillColor(136, 19, 55);
+            $pdf->SetTextColor(255, 255, 255);
+            $pdf->SetDrawColor(210, 210, 210);
+            $cols = [['#', 10], ['Reference', 36], ['Resident Name', 64], ['Program', 28], ['Status', 22], ['Submitted', 20]];
+            foreach ($cols as [$h, $w]) {
+                $pdf->Cell($w, 7, $h, 1, 0, $h === '#' ? 'C' : 'L', true);
+            }
+            $pdf->Ln();
+
+            $pdf->SetFont('Helvetica', '', 8);
+            $pdf->SetTextColor(25, 25, 25);
+            foreach ($includedRequests as $idx => $req) {
+                if ($pdf->GetY() > 265) {
+                    $pdf->AddPage('P', 'A4');
+                    $pdf->SetFont('Helvetica', 'B', 8.5);
+                    $pdf->SetFillColor(136, 19, 55);
+                    $pdf->SetTextColor(255, 255, 255);
+                    foreach ($cols as [$h, $w]) {
+                        $pdf->Cell($w, 7, $h, 1, 0, $h === '#' ? 'C' : 'L', true);
+                    }
+                    $pdf->Ln();
+                    $pdf->SetFont('Helvetica', '', 8);
+                    $pdf->SetTextColor(25, 25, 25);
+                }
+                $fill = $idx % 2 === 1;
+                $pdf->SetFillColor(249, 250, 251);
+                $pdf->Cell(10, 6.5, (string) ($idx + 1), 1, 0, 'C', $fill);
+                $pdf->Cell(36, 6.5, pdf_text(mb_substr((string) ($req['reference_number'] ?? ''), 0, 18)), 1, 0, 'L', $fill);
+                $pdf->Cell(64, 6.5, pdf_text(mb_substr((string) ($req['fullname'] ?? ''), 0, 34)), 1, 0, 'L', $fill);
+                $pdf->Cell(28, 6.5, pdf_text(ucfirst((string) ($req['request_type'] ?? ''))), 1, 0, 'L', $fill);
+                $statusLbl = ($req['status'] ?? '') === 'completed' ? 'Reviewed' : ucfirst((string) ($req['status'] ?? ''));
+                $pdf->Cell(22, 6.5, pdf_text($statusLbl), 1, 0, 'L', $fill);
+                $submitted = !empty($req['created_at']) ? date('Y-m-d', strtotime((string) $req['created_at'])) : '';
+                $pdf->Cell(20, 6.5, pdf_text($submitted), 1, 1, 'L', $fill);
+            }
+        }
+
+        // Render each selected item in exact requested order
+        $renderedAny = $includeCover;
+        foreach ($items as $it) {
+            $rid = (int) ($it['request_id'] ?? 0);
+            if ($rid <= 0 || !isset($byId[$rid])) {
+                continue;
+            }
+            $req = $byId[$rid];
+            $pdf->refNumber = (string) ($req['reference_number'] ?? ('#' . $rid));
+            $type = (string) ($it['type'] ?? 'summary');
+
+            if ($type === 'summary') {
+                $rows = program_detail_display_rows((string) ($req['details'] ?? '{}'), $rid);
+                $textRows = array_values(array_filter($rows, fn($r) => ($r['type'] ?? '') === 'text' && !in_array($r['label'] ?? '', ['Assistance type'], true)));
+                $fileRows = array_values(array_filter($rows, fn($r) => ($r['type'] ?? '') === 'file'));
+                pdf_cover_page($pdf, $req, $textRows, $fileRows);
+                $renderedAny = true;
+                continue;
+            }
+
+            if ($type === 'file') {
+                $field = (string) ($it['field'] ?? '');
+                $rotation = (int) ($it['rotation'] ?? 0);
+                $detailsArr = json_decode((string) ($req['details'] ?? '{}'), true);
+                $storedPath = is_array($detailsArr) && is_string($detailsArr[$field] ?? null) ? $detailsArr[$field] : '';
+                if ($storedPath === '') {
+                    continue;
+                }
+
+                $rows = program_detail_display_rows((string) ($req['details'] ?? '{}'), $rid);
+                $docLabel = preg_replace('/_path$/', '', $field);
+                foreach ($rows as $r) {
+                    if (($r['type'] ?? '') === 'file' && ($r['value'] ?? '') === $storedPath) {
+                        $docLabel = trim(preg_replace('/\s*\(document\)$/', '', (string) $r['label']));
+                        break;
+                    }
+                }
+                $pageHeading = (string) ($req['fullname'] ?? 'Resident') . ' - ' . $docLabel;
+
+                $file = pdf_resolve_upload($storedPath);
+                if ($file === null) {
+                    pdf_notice_page($pdf, $pageHeading, 'This document could not be found on disk.');
+                    $renderedAny = true;
+                    continue;
+                }
+                if (function_exists('crypto_decrypt_file_to_temp')) {
+                    $decryptedFile = crypto_decrypt_file_to_temp($file, $workDir, 'file');
+                    if ($decryptedFile === null) {
+                        pdf_notice_page($pdf, $pageHeading, 'This document could not be decrypted.');
+                        $renderedAny = true;
+                        continue;
+                    }
+                    $file = $decryptedFile;
+                }
+
+                $classified = pdf_classify_file($file);
+                $kind = $classified['kind'] ?? 'unknown';
+                $done = false;
+                if ($kind === 'image') {
+                    $done = pdf_add_image_page($pdf, $pageHeading, $file, $workDir, $rotation);
+                } elseif ($kind === 'pdf') {
+                    $res = pdf_import_document($pdf, $file, $pageHeading, $workDir);
+                    $done = $res['ok'];
+                } elseif ($kind === 'docx' || $kind === 'doc') {
+                    $converted = pdf_word_to_pdf($file, $kind, $workDir);
+                    if ($converted !== null) {
+                        $res = pdf_import_document($pdf, $converted, $pageHeading, $workDir);
+                        $done = $res['ok'];
+                    }
+                    if (!$done && $kind === 'docx') {
+                        $paragraphs = pdf_docx_paragraphs($file);
+                        if ($paragraphs !== null) {
+                            pdf_add_docx_text_pages($pdf, $pageHeading, $paragraphs);
+                            $done = true;
+                        }
+                    }
+                }
+                if (!$done) {
+                    pdf_notice_page($pdf, $pageHeading, 'This document could not be embedded into the PDF.');
+                }
+                $renderedAny = true;
+            }
+        }
+
+        if (!$renderedAny) {
+            $pdf->AddPage('P', 'A4');
+            pdf_notice_page($pdf, 'No Resident Records', 'There are no submitted resident records matching the selected filters.');
+        }
+
+        $bytes = $pdf->Output('S');
+        return [
+            'ok' => true,
+            'bytes' => $bytes,
+            'pages' => $pdf->PageNo(),
+            'residents' => count($includedRequests),
+        ];
+    } catch (Throwable $e) {
+        error_log('pdf_compile_residents_bundle failed: ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'Could not generate the combined PDF.'];
     } finally {
         pdf_remove_dir($workDir);
     }

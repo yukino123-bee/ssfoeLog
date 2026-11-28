@@ -112,12 +112,16 @@ class Request {
         return $results;
     }
 
-    /** The master row exactly as submitted (details JSON untouched). */
+    /** The master row exactly as submitted (details JSON decrypted if encrypted at rest). */
     public function getRawById($id) {
         $stmt = $this->db->prepare("SELECT * FROM requests WHERE id = ?");
         $stmt->bind_param("i", $id);
         $stmt->execute();
-        return $stmt->get_result()->fetch_assoc();
+        $row = $stmt->get_result()->fetch_assoc();
+        if ($row && isset($row['details']) && function_exists('crypto_decrypt_string')) {
+            $row['details'] = crypto_decrypt_string((string) $row['details'], 'db-field');
+        }
+        return $row;
     }
 
     public function getByIdentifier($identifier) {
@@ -125,14 +129,32 @@ class Request {
         $stmt = $this->db->prepare("SELECT * FROM requests WHERE fullname LIKE ? OR email LIKE ? OR details LIKE ? ORDER BY created_at DESC");
         $stmt->bind_param("sss", $searchTerm, $searchTerm, $searchTerm);
         $stmt->execute();
-        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        if (function_exists('crypto_decrypt_string')) {
+            foreach ($rows as &$row) {
+                if (isset($row['details'])) {
+                    $row['details'] = crypto_decrypt_string((string) $row['details'], 'db-field');
+                }
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     public function getByReferenceNumber($ref) {
         $stmt = $this->db->prepare("SELECT * FROM requests WHERE reference_number = ? ORDER BY created_at DESC");
         $stmt->bind_param("s", $ref);
         $stmt->execute();
-        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        if (function_exists('crypto_decrypt_string')) {
+            foreach ($rows as &$row) {
+                if (isset($row['details'])) {
+                    $row['details'] = crypto_decrypt_string((string) $row['details'], 'db-field');
+                }
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     public function getPublicStatusByReferenceNumber($ref) {
@@ -158,6 +180,9 @@ class Request {
             is_array($detailPayload) ? $detailPayload : [],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         );
+        $storedDetails = function_exists('crypto_encrypt_string')
+            ? crypto_encrypt_string((string) $jsonDetails, 'db-field')
+            : (string) $jsonDetails;
 
         // Prefer storing JSON on master row so admin dashboards always see the application.
         $stmt = $this->db->prepare(
@@ -188,7 +213,7 @@ class Request {
                 $data['email'],
                 $data['request_type'],
                 $status,
-                $jsonDetails
+                $storedDetails
             );
         }
 
@@ -317,6 +342,9 @@ class Request {
      */
     private function mergeDetails($storedJson, array $tableRow): string {
         unset($tableRow['id'], $tableRow['request_id']);
+        if (is_string($storedJson) && function_exists('crypto_decrypt_string')) {
+            $storedJson = crypto_decrypt_string($storedJson, 'db-field');
+        }
         $stored = is_string($storedJson) ? json_decode($storedJson, true) : null;
         $merged = is_array($stored) ? $stored : [];
         foreach ($tableRow as $key => $value) {
@@ -336,6 +364,9 @@ class Request {
         $master = $stmt->get_result()->fetch_assoc();
         
         if ($master) {
+            if (isset($master['details']) && function_exists('crypto_decrypt_string')) {
+                $master['details'] = crypto_decrypt_string((string) $master['details'], 'db-field');
+            }
             $type = $master['request_type'];
             $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
 

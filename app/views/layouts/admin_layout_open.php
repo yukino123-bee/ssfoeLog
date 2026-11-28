@@ -7,7 +7,7 @@ if (!isset($title)) {
     $title = APP_NAME;
 }
 if (!isset($body_class)) {
-    $body_class = 'min-h-screen bg-[#f1f5f9] font-sans text-gray-900 antialiased';
+    $body_class = 'min-h-screen bg-[#f8fafc] font-sans text-slate-900 antialiased';
 }
 require_once APP_PATH . '/views/layouts/header.php';
 ?>

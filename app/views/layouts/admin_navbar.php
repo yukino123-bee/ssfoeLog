@@ -1,5 +1,5 @@
 <!-- Top Navbar (Enterprise Clean Style) -->
-<header class="fixed top-0 left-0 lg:left-72 w-full lg:w-[calc(100%-18rem)] z-[60] h-16 bg-white/95 backdrop-blur-md border-b border-gray-200 flex items-center px-4 sm:px-6 lg:px-8 transition-all duration-300">
+<header class="fixed top-0 left-0 lg:left-72 w-full lg:w-[calc(100%-18rem)] z-[60] h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-8 transition-all duration-300">
     <div class="flex items-center justify-between gap-4 w-full min-w-0">
         <!-- Mobile toggle + Search -->
         <div class="flex items-center gap-3 min-w-0 flex-1">

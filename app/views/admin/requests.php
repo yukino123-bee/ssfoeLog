@@ -1,8 +1,18 @@
 <?php require_once APP_PATH . '/views/layouts/admin_layout_open.php'; ?>
 
-<div class="mb-8">
-    <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">All requests</h1>
-    <p class="mt-1 text-gray-500 text-sm sm:text-base">Review and manage all client applications across programs.</p>
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+    <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">All requests</h1>
+        <p class="mt-1 text-gray-500 text-sm sm:text-base">Review and manage all client applications across programs.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="<?php echo base_url('admin/requests/pdf-builder'); ?>" class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white transition-all shadow-sm">
+            <i class="fas fa-layer-group"></i> PDF Export Builder
+        </a>
+        <a href="<?php echo base_url('admin/requests/export-residents-pdf'); ?>" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-700 transition-all shadow-sm">
+            <i class="fas fa-file-pdf"></i> Export All Residents (1 PDF)
+        </a>
+    </div>
 </div>
 
 <div class="glass rounded-lg p-6 shadow-premium mb-8 animate-fade-in-up">

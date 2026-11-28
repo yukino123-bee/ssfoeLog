@@ -13,6 +13,8 @@ if (PHP_SAPI !== 'cli') {
 
 define('ROOT_PATH', dirname(__DIR__));
 require_once ROOT_PATH . '/app/config/database.php';
+require_once ROOT_PATH . '/app/helpers/security.php';
+require_once ROOT_PATH . '/app/helpers/encryption.php';
 require_once ROOT_PATH . '/app/helpers/backup.php';
 
 $keep = null;

@@ -46,6 +46,7 @@
             </ul>
             <form method="POST" action="<?php echo base_url('admin/security'); ?>" class="mt-4" data-confirm="Remove all remembered browsers? You will get an emailed code the next time you sign in.">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(generate_csrf_token()); ?>">
+                <input type="hidden" name="security_action" value="forget_devices">
                 <input type="password" name="current_password" required autocomplete="current-password" placeholder="Your password"
                        class="w-full sm:w-72 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none">
                 <button type="submit" class="mt-3 sm:mt-0 sm:ml-3 rounded-xl border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 hover:bg-gray-50">Remove all remembered browsers</button>
@@ -120,11 +121,41 @@
         <?php endif; ?>
     </div>
 
+    <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm mb-6">
+        <div class="flex items-center gap-4 mb-4">
+            <div class="w-12 h-12 rounded-xl <?php echo !empty($encryptionOn) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'; ?> flex items-center justify-center text-xl flex-shrink-0"><i class="fas fa-lock"></i></div>
+            <div>
+                <h2 class="text-base font-semibold text-gray-900">Data encryption at rest is <?php echo !empty($encryptionOn) ? 'active (AES-256-GCM)' : 'off'; ?></h2>
+                <p class="text-sm text-gray-500">Application details, uploaded citizen documents, compiled PDFs, and database backups are encrypted automatically.</p>
+            </div>
+        </div>
+        <?php if (!empty($retentionPolicy)): ?>
+            <div class="border-t border-gray-100 pt-4 mt-4">
+                <h3 class="text-sm font-semibold text-gray-900 mb-2">Data retention schedule</h3>
+                <ul class="text-xs text-gray-600 space-y-1 mb-4">
+                    <li>Audit logs kept for <strong><?php echo (int) $retentionPolicy['audit_log_days']; ?> days</strong></li>
+                    <li>OTP verification records kept for <strong><?php echo (int) $retentionPolicy['otp_days']; ?> days</strong></li>
+                    <li>Remembered browsers expire after <strong><?php echo (int) $retentionPolicy['trusted_device_days']; ?> days</strong></li>
+                    <li>Scheduled backups kept: newest <strong><?php echo (int) $retentionPolicy['scheduled_backups_keep']; ?></strong></li>
+                    <li>Completed/rejected application PII &amp; documents purged after <strong><?php echo (int) $retentionPolicy['resolved_request_days']; ?> days</strong> (aggregate counts preserved)</li>
+                </ul>
+                <form method="POST" action="<?php echo base_url('admin/security'); ?>" data-confirm="Run data retention cleanup now? Expired logs, OTPs, old scheduled backups, and documents past the retention window will be removed.">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(generate_csrf_token()); ?>">
+                    <input type="hidden" name="security_action" value="run_retention">
+                    <input type="password" name="current_password" required autocomplete="current-password" placeholder="Your password"
+                           class="w-full sm:w-72 px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10 outline-none">
+                    <button type="submit" class="mt-3 sm:mt-0 sm:ml-3 rounded-xl border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 hover:bg-gray-50">Run retention cleanup now</button>
+                </form>
+            </div>
+        <?php endif; ?>
+    </div>
+
     <details class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm text-sm text-gray-600">
         <summary class="cursor-pointer font-semibold text-gray-700">For your IT support person</summary>
         <ul class="mt-3 list-disc pl-5 space-y-1">
-            <li>Settings in <code>.env</code>: <code>ADMIN_DEVICE_CHECK</code> (true/false; use false only if email sending is broken), <code>ADMIN_IDLE_MINUTES</code> (default 30), <code>ADMIN_SESSION_HOURS</code> (default 8).</li>
+            <li>Settings in <code>.env</code>: <code>ADMIN_DEVICE_CHECK</code> (true/false; use false only if email sending is broken), <code>ADMIN_IDLE_MINUTES</code> (default 30), <code>ADMIN_SESSION_HOURS</code> (default 8), <code>DATA_ENCRYPTION_ENABLED</code> (default true), and <code>RETENTION_*</code> days.</li>
             <li>The code email uses the normal mail settings (<code>MAIL_*</code>). A code works for 10 minutes, with at most 5 tries, and 5 emails per hour per admin.</li>
+            <li>Scheduled retention CLI: <code>php scripts/run_data_retention.php</code> (add <code>--dry-run</code> to preview).</li>
         </ul>
     </details>
 </div>

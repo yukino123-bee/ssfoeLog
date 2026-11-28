@@ -28,9 +28,12 @@ $export_url = base_url('admin/reports/export?' . http_build_query($export_params
         <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight font-outfit">Reports</h1>
         <p class="mt-1 text-gray-500 text-sm">Find applications, narrow them down, and open a printable list.</p>
     </div>
-    <div class="flex items-center gap-2 bg-white/50 p-1.5 rounded-lg border border-gray-100 shadow-sm backdrop-blur-sm">
+    <div class="flex flex-wrap items-center gap-2 bg-white/50 p-1.5 rounded-lg border border-gray-100 shadow-sm backdrop-blur-sm">
         <a href="<?php echo htmlspecialchars($export_url . '&format=pdf'); ?>" class="flex items-center gap-2 rounded-lg bg-rose-600 text-white px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-rose-700 transition-all duration-300">
             <i class="fas fa-file-pdf"></i> Download PDF report
+        </a>
+        <a href="<?php echo base_url('admin/requests/pdf-builder'); ?>" class="flex items-center gap-2 rounded-lg bg-gray-900 text-white px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-gray-800 transition-all duration-300">
+            <i class="fas fa-layer-group"></i> All Residents (1 PDF)
         </a>
         <a href="<?php echo htmlspecialchars($export_url . '&format=html'); ?>" class="flex items-center gap-2 rounded-lg bg-rose-50 text-rose-700 px-4 py-2 text-[11px] font-black uppercase tracking-wider hover:bg-rose-600 hover:text-white transition-all duration-300">
             <i class="fas fa-file-export"></i> Printable list

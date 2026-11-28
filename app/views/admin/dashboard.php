@@ -12,12 +12,16 @@ $approval_rate = $total > 0 ? round(($approved / $total) * 100) : 0;
 <!-- Page header -->
 <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
-        <h1 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-gray-900 to-gray-500 tracking-tight">Dashboard</h1>
-        <p class="text-sm text-gray-500 mt-1 font-medium">Welcome back! Here's what's happening today.</p>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Dashboard</h1>
+        <p class="text-sm text-slate-500 mt-1 font-medium">Welcome back! Here's an overview of today's assistance activity.</p>
     </div>
-    <div class="flex items-center gap-3">
-        <div class="px-4 py-2 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center gap-2 text-sm font-semibold text-gray-700">
-            <i class="far fa-calendar text-blue-500"></i>
+    <div class="flex flex-wrap items-center gap-2.5">
+        <a href="<?php echo base_url('admin/requests/pdf-builder'); ?>" class="px-4 py-2 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 rounded-xl shadow-sm border border-slate-200/80 flex items-center gap-2 text-xs font-bold text-slate-700 transition-all">
+            <i class="fas fa-file-pdf text-rose-500"></i>
+            Export Residents PDF
+        </a>
+        <div class="px-4 py-2 bg-white rounded-xl shadow-sm border border-slate-200/80 flex items-center gap-2 text-xs font-semibold text-slate-600">
+            <i class="far fa-calendar text-slate-400"></i>
             <?php echo date('F d, Y'); ?>
         </div>
     </div>

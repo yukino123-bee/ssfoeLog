@@ -47,6 +47,8 @@ require_once APP_PATH . '/helpers/password_validator.php';
 require_once APP_PATH . '/config/database.php';
 require_once APP_PATH . '/config/constants.php';
 require_once APP_PATH . '/helpers/security.php';
+require_once APP_PATH . '/helpers/encryption.php';
+require_once APP_PATH . '/helpers/retention.php';
 
 // Query-string values are always plain text in this app. An array such as ?search[]=x
 // would make string functions throw, so drop them before any controller runs.

@@ -177,6 +177,7 @@ function audit_action_catalog(): array {
         'BACKUP_RESTORED' => ['data', 'Backup restored (data imported)', 'data'],
         'BACKUP_RESTORE_FAILED' => ['warnings', 'Backup restore failed', 'bad'],
         'BACKUP_DELETED' => ['data', 'Backup deleted', 'data'],
+        'RETENTION_CLEANUP_RUN' => ['data', 'Data retention cleanup ran', 'data'],
         'LOGIN_FAILED' => ['warnings', 'Wrong password entered', 'bad'],
         'LOGIN_LOCKED' => ['warnings', 'Account paused after too many wrong passwords', 'bad'],
         'MFA_FAILED' => ['warnings', 'Wrong sign-in code entered', 'bad'],
@@ -229,6 +230,13 @@ function audit_details_text(string $action, ?string $json, $resourceId): string 
             return isset($d['email']) ? 'Email tried: ' . $d['email'] : '';
         case 'LOGIN_SUCCESS':
             return ['password-only' => 'Password only', 'trusted-device' => 'Remembered browser', 'device-code' => 'Emailed code'][$d['how'] ?? ''] ?? '';
+        case 'RETENTION_CLEANUP_RUN':
+            return 'Logs: ' . (int) ($d['audit_logs_deleted'] ?? 0)
+                . ', OTPs: ' . (int) ($d['otp_records_deleted'] ?? 0)
+                . ', Devices: ' . (int) ($d['expired_devices_deleted'] ?? 0)
+                . ', Backups: ' . (int) ($d['backups_pruned'] ?? 0)
+                . ', Requests purged: ' . (int) ($d['resolved_requests_purged'] ?? 0)
+                . ', Files: ' . (int) ($d['document_files_deleted'] ?? 0);
     }
     if (isset($d['file'])) {
         return 'File: ' . $d['file'];

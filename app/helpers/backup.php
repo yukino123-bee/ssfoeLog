@@ -63,11 +63,28 @@ function backup_format_bytes(int $bytes): string {
 
 /** Read the first line and the tail of a file to tell whether it is a complete CAS backup. */
 function backup_file_info(string $path): array {
-    $info = ['complete' => false, 'is_backup' => false, 'tables' => null];
+    $info = ['complete' => false, 'is_backup' => false, 'tables' => null, 'encrypted' => false];
     $size = @filesize($path);
     if (!$size) {
         return $info;
     }
+
+    if (function_exists('crypto_is_encrypted_file') && crypto_is_encrypted_file($path)) {
+        $info['encrypted'] = true;
+        $plaintext = crypto_decrypt_file_to_string($path, 'backup');
+        if ($plaintext === null || $plaintext === '') {
+            return $info;
+        }
+        $head = substr($plaintext, 0, 2048);
+        $tail = substr($plaintext, max(0, strlen($plaintext) - 256));
+        $info['is_backup'] = strpos($head, BACKUP_HEADER) === 0;
+        if (preg_match('/^-- Tables: (\d+)/m', $head, $m)) {
+            $info['tables'] = (int) $m[1];
+        }
+        $info['complete'] = $info['is_backup'] && strpos($tail, BACKUP_FOOTER) !== false;
+        return $info;
+    }
+
     $fh = @fopen($path, 'rb');
     if (!$fh) {
         return $info;
@@ -111,6 +128,7 @@ function backup_list(): array {
             'complete' => $info['complete'],
             'is_backup' => $info['is_backup'],
             'tables' => $info['tables'],
+            'encrypted' => $info['encrypted'],
             'kind' => $kind,
         ];
     }
@@ -238,6 +256,9 @@ function backup_write(string $label): array {
         if (!rename($tmp, $final)) {
             throw new RuntimeException('Could not finalize the backup file.');
         }
+        if (function_exists('crypto_encrypt_file_in_place')) {
+            crypto_encrypt_file_in_place($final, 'backup');
+        }
         @chmod($final, 0640);
         $db->close();
 
@@ -256,11 +277,25 @@ function backup_create(string $label = 'manual'): array {
     return backup_with_lock(fn() => backup_write($label));
 }
 
-/** Yield SQL statements from a backup file (comments and blank lines skipped). */
+/** Yield SQL statements from a backup file (comments and blank lines skipped; decrypts transparently). */
 function backup_read_statements(string $path): Generator {
-    $fh = fopen($path, 'rb');
-    if (!$fh) {
-        throw new RuntimeException('Cannot open the backup file.');
+    $isEncrypted = function_exists('crypto_is_encrypted_file') && crypto_is_encrypted_file($path);
+    if ($isEncrypted) {
+        $plaintext = crypto_decrypt_file_to_string($path, 'backup');
+        if ($plaintext === null) {
+            throw new RuntimeException('Cannot decrypt the backup file (invalid key or corrupted file).');
+        }
+        $fh = fopen('php://temp', 'w+b');
+        if (!$fh) {
+            throw new RuntimeException('Cannot allocate temporary stream for backup restore.');
+        }
+        fwrite($fh, $plaintext);
+        rewind($fh);
+    } else {
+        $fh = fopen($path, 'rb');
+        if (!$fh) {
+            throw new RuntimeException('Cannot open the backup file.');
+        }
     }
     try {
         $buffer = '';

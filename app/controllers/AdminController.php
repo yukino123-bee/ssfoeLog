@@ -1189,4 +1189,254 @@ class AdminController {
         exit;
     }
 
+    /** Interactive Resident PDF Export Builder (arrange, rotate, and export all submitted data in 1 PDF). */
+    public function pdfBuilder() {
+        if (session_status() === PHP_SESSION_NONE) {
+            @session_start();
+        }
+
+        require_once APP_PATH . '/models/Request.php';
+        $requestModel = new Request();
+
+        $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
+        $allowedStatuses = ['pending', 'approved', 'rejected', 'completed'];
+        $selectedType = is_string($_GET['type'] ?? null) && in_array($_GET['type'], $allowedTypes, true) ? $_GET['type'] : '';
+        $selectedStatus = is_string($_GET['status'] ?? null) && in_array($_GET['status'], $allowedStatuses, true) ? $_GET['status'] : '';
+        $selectedRequestId = filter_var($_GET['request_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+
+        $res = $requestModel->getAll();
+        $allResidentsList = [];
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $allResidentsList[] = $row;
+            }
+        }
+        $totalAllResidents = count($allResidentsList);
+
+        $matchedResidents = [];
+        foreach ($allResidentsList as $row) {
+            if ($selectedRequestId > 0 && (int) $row['id'] !== (int) $selectedRequestId) {
+                continue;
+            }
+            if ($selectedType !== '' && ($row['request_type'] ?? '') !== $selectedType) {
+                continue;
+            }
+            if ($selectedStatus !== '' && ($row['status'] ?? '') !== $selectedStatus) {
+                continue;
+            }
+            $full = $requestModel->getById((int) $row['id']);
+            if ($full) {
+                $matchedResidents[] = $full;
+            }
+        }
+
+        $builderPages = [];
+        $imageExts = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
+        foreach ($matchedResidents as $req) {
+            $rid = (int) $req['id'];
+            $ref = (string) ($req['reference_number'] ?? ('#' . $rid));
+            $statusLabel = ($req['status'] ?? '') === 'completed' ? 'Reviewed' : ucfirst((string) ($req['status'] ?? ''));
+
+            $builderPages[] = [
+                'type' => 'summary',
+                'request_id' => $rid,
+                'field' => '',
+                'label' => 'Submitted Form Data',
+                'resident_name' => (string) ($req['fullname'] ?? 'Resident'),
+                'program' => (string) ($req['request_type'] ?? ''),
+                'status' => $statusLabel,
+                'reference' => $ref,
+                'is_image' => false,
+                'preview_url' => '',
+                'ext' => 'FORM',
+                'rotation' => 0,
+            ];
+
+            $detailsArr = json_decode((string) ($req['details'] ?? '{}'), true);
+            $rows = program_detail_display_rows((string) ($req['details'] ?? '{}'), $rid);
+            foreach ($rows as $r) {
+                if (($r['type'] ?? '') !== 'file') {
+                    continue;
+                }
+                $storedVal = (string) ($r['value'] ?? '');
+                $matchedField = '';
+                if (is_array($detailsArr)) {
+                    foreach ($detailsArr as $k => $v) {
+                        if (is_string($k) && substr($k, -5) === '_path' && $v === $storedVal) {
+                            $matchedField = $k;
+                            break;
+                        }
+                    }
+                }
+                if ($matchedField === '') {
+                    continue;
+                }
+                $ext = strtolower(pathinfo($storedVal, PATHINFO_EXTENSION));
+                $isImg = in_array($ext, $imageExts, true);
+                $builderPages[] = [
+                    'type' => 'file',
+                    'request_id' => $rid,
+                    'field' => $matchedField,
+                    'label' => trim(preg_replace('/\s*\(document\)$/', '', (string) $r['label'])),
+                    'resident_name' => (string) ($req['fullname'] ?? 'Resident'),
+                    'program' => (string) ($req['request_type'] ?? ''),
+                    'status' => $statusLabel,
+                    'reference' => $ref,
+                    'is_image' => $isImg,
+                    'preview_url' => $isImg ? base_url('client/document?request_id=' . $rid . '&field=' . rawurlencode($matchedField) . '&inline=1') : '',
+                    'ext' => $ext ?: 'FILE',
+                    'rotation' => 0,
+                ];
+            }
+        }
+
+        if ($selectedRequestId > 0 && count($matchedResidents) === 1) {
+            $cleanName = preg_replace('/[^A-Za-z0-9]+/', '_', strtoupper((string) $matchedResidents[0]['fullname']));
+            $defaultFilename = trim($cleanName, '_') ?: 'RESIDENT_SUBMITTED_DATA';
+            $bundleTitle = $matchedResidents[0]['fullname'] . ' - Submitted Data';
+        } else {
+            $parts = ['ALL_RESIDENTS'];
+            if ($selectedType !== '') {
+                $parts[] = strtoupper($selectedType);
+            }
+            if ($selectedStatus !== '') {
+                $parts[] = strtoupper($selectedStatus);
+            }
+            $parts[] = date('Y-m-d');
+            $defaultFilename = implode('_', $parts);
+            $bundleTitle = 'All Residents Submitted Data Export';
+        }
+
+        $title = "Residents PDF Export Builder - " . APP_NAME;
+        require_once APP_PATH . '/views/admin/pdf_builder.php';
+    }
+
+    /** Generate and download ONE combined PDF containing all selected residents' submitted data & documents. */
+    public function exportResidentsPdf() {
+        if (session_status() === PHP_SESSION_NONE) {
+            @session_start();
+        }
+
+        require_once APP_PATH . '/models/Request.php';
+        require_once APP_PATH . '/helpers/pdf_compiler.php';
+        $requestModel = new Request();
+
+        $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
+        $allowedStatuses = ['pending', 'approved', 'rejected', 'completed'];
+
+        $items = null;
+        $includeCover = null;
+        $bundleTitle = 'All Residents Submitted Data Export';
+        $rawFilename = 'ALL_RESIDENTS_SUBMITTED_DATA_' . date('Y-m-d');
+        $filtersText = 'All submitted residents';
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $rawFilename = is_string($_POST['filename'] ?? null) ? trim($_POST['filename']) : $rawFilename;
+            $bundleTitle = is_string($_POST['bundle_title'] ?? null) && trim($_POST['bundle_title']) !== ''
+                ? trim($_POST['bundle_title'])
+                : $bundleTitle;
+            $includeCover = ($_POST['include_cover'] ?? '1') === '1';
+            $decoded = json_decode((string) ($_POST['items_json'] ?? '[]'), true);
+            if (is_array($decoded)) {
+                $items = [];
+                foreach ($decoded as $entry) {
+                    if (!is_array($entry)) {
+                        continue;
+                    }
+                    $rid = (int) ($entry['request_id'] ?? 0);
+                    $itType = ($entry['type'] ?? '') === 'file' ? 'file' : 'summary';
+                    $field = is_string($entry['field'] ?? null) ? $entry['field'] : '';
+                    $rotation = (int) ($entry['rotation'] ?? 0);
+                    if ($rid > 0) {
+                        $items[] = [
+                            'type' => $itType,
+                            'request_id' => $rid,
+                            'field' => $field,
+                            'rotation' => $rotation,
+                        ];
+                    }
+                }
+            }
+            $requests = [];
+            $neededIds = [];
+            foreach ($items ?? [] as $it) {
+                $neededIds[$it['request_id']] = true;
+            }
+            foreach (array_keys($neededIds) as $rid) {
+                $full = $requestModel->getById((int) $rid);
+                if ($full) {
+                    $requests[] = $full;
+                }
+            }
+            $filtersText = 'Custom selection (' . count($requests) . ' residents)';
+        } else {
+            $type = is_string($_GET['type'] ?? null) && in_array($_GET['type'], $allowedTypes, true) ? $_GET['type'] : '';
+            $status = is_string($_GET['status'] ?? null) && in_array($_GET['status'], $allowedStatuses, true) ? $_GET['status'] : '';
+            $requestId = filter_var($_GET['request_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+
+            $res = $requestModel->getAll();
+            $requests = [];
+            if ($res) {
+                while ($row = $res->fetch_assoc()) {
+                    if ($requestId > 0 && (int) $row['id'] !== (int) $requestId) {
+                        continue;
+                    }
+                    if ($type !== '' && ($row['request_type'] ?? '') !== $type) {
+                        continue;
+                    }
+                    if ($status !== '' && ($row['status'] ?? '') !== $status) {
+                        continue;
+                    }
+                    $full = $requestModel->getById((int) $row['id']);
+                    if ($full) {
+                        $requests[] = $full;
+                    }
+                }
+            }
+            $filterParts = [];
+            if ($type !== '') { $filterParts[] = 'Program: ' . ucfirst($type); }
+            if ($status !== '') { $filterParts[] = 'Status: ' . ucfirst($status); }
+            if ($filterParts) {
+                $filtersText = implode(', ', $filterParts);
+            }
+        }
+
+        $result = pdf_compile_residents_bundle($requests, [
+            'title' => $bundleTitle,
+            'generated_by' => (string) ($_SESSION['user_fullname'] ?? 'Administrator'),
+            'filters' => $filtersText,
+            'include_cover' => $includeCover,
+            'items' => $items,
+        ]);
+
+        if (!$result['ok'] || empty($result['bytes'])) {
+            $_SESSION['error_message'] = $result['error'] ?? 'Could not generate the residents PDF.';
+            redirect(base_url('admin/requests/pdf-builder'));
+        }
+
+        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '_', $rawFilename);
+        $safeName = trim((string) $safeName, '_');
+        if ($safeName === '') {
+            $safeName = 'ALL_RESIDENTS_SUBMITTED_DATA_' . date('Y-m-d');
+        }
+
+        $this->audit('DATA_EXPORTED', [
+            'what' => 'Residents combined PDF',
+            'format' => 'pdf',
+            'rows' => (int) ($result['residents'] ?? count($requests)),
+            'pages' => (int) ($result['pages'] ?? 0),
+        ]);
+
+        $bytes = $result['bytes'];
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $safeName . '.pdf"');
+        header('Content-Length: ' . strlen($bytes));
+        header('X-Content-Type-Options: nosniff');
+        echo $bytes;
+        exit;
+    }
+
 }

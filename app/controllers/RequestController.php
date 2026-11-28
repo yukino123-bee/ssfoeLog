@@ -428,6 +428,12 @@ class RequestController {
                     $targetPath = $uploadDir . $newName;
 
                     if (move_uploaded_file($file['tmp_name'], $targetPath)) {
+                        if (function_exists('crypto_encrypt_file_in_place') && !crypto_encrypt_file_in_place($targetPath, 'file')) {
+                            @unlink($targetPath);
+                            $cleanupFiles();
+                            $_SESSION['error_message'] = "Failed to secure uploaded file $key.";
+                            redirect(base_url('client/' . $request_type));
+                        }
                         $savedFiles[] = $targetPath;
                         $details[$key . '_path'] = 'requests/' . $newName;
                     } else {
@@ -569,12 +575,23 @@ class RequestController {
         if (admin_session_is_active()) {
             audit_event((int) ($_SESSION['user_id'] ?? 0), 'DOCUMENT_DOWNLOADED', ['field' => $field], 'request', (int) $requestId);
         }
-        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file) ?: 'application/octet-stream';
+        $bytes = function_exists('crypto_decrypt_file_to_string')
+            ? crypto_decrypt_file_to_string($file, 'file')
+            : @file_get_contents($file);
+        if ($bytes === null || $bytes === false) {
+            http_response_code(500);
+            exit('Document could not be read.');
+        }
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes) ?: 'application/octet-stream';
+        $inlineAllowed = isset($_GET['inline']) && $_GET['inline'] === '1'
+            && admin_session_is_active()
+            && in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true);
+        $disposition = $inlineAllowed ? 'inline' : 'attachment';
         header('Content-Type: ' . $mime);
-        header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($filename));
-        header('Content-Length: ' . filesize($file));
+        header("Content-Disposition: {$disposition}; filename*=UTF-8''" . rawurlencode($filename));
+        header('Content-Length: ' . strlen($bytes));
         header('X-Content-Type-Options: nosniff');
-        readfile($file);
+        echo $bytes;
         exit;
     }
 
@@ -619,14 +636,21 @@ class RequestController {
         if (admin_session_is_active()) {
             audit_event((int) ($_SESSION['user_id'] ?? 0), 'DOCUMENT_DOWNLOADED', ['field' => 'application_pdf'], 'request', (int) $requestId);
         }
+        $bytes = function_exists('crypto_decrypt_file_to_string')
+            ? crypto_decrypt_file_to_string($path, 'file')
+            : @file_get_contents($path);
+        if ($bytes === null || $bytes === false) {
+            http_response_code(500);
+            exit('The PDF could not be read right now.');
+        }
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="Application_' . $request['reference_number'] . '.pdf"');
-        header('Content-Length: ' . filesize($path));
+        header('Content-Length: ' . strlen($bytes));
         header('X-Content-Type-Options: nosniff');
-        readfile($path);
+        echo $bytes;
         exit;
     }
 
