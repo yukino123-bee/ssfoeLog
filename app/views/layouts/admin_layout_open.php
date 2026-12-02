@@ -9,6 +9,7 @@ if (!isset($title)) {
 if (!isset($body_class)) {
     $body_class = 'min-h-screen bg-[#f8fafc] font-sans text-slate-900 antialiased';
 }
+$hide_bg_accents = true;
 require_once APP_PATH . '/views/layouts/header.php';
 ?>
 <?php require_once APP_PATH . '/views/layouts/admin_navbar.php'; ?>

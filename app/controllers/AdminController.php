@@ -73,6 +73,79 @@ class AdminController {
         }
 
 
+        // Application trends for Day (last 14 days), Week (last 8 weeks), and Month (last 12 months)
+        $dayMap = [];
+        $rDay = $db->query("SELECT DATE(created_at) AS d, COUNT(*) AS c FROM requests WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 13 DAY) GROUP BY DATE(created_at)");
+        if ($rDay) {
+            while ($row = $rDay->fetch_assoc()) {
+                $dayMap[$row['d']] = (int)$row['c'];
+            }
+        }
+        $dayLabels = [];
+        $dayCounts = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $ts = strtotime("-{$i} days");
+            $key = date('Y-m-d', $ts);
+            $dayLabels[] = date('M j', $ts);
+            $dayCounts[] = $dayMap[$key] ?? 0;
+        }
+
+        $weekMap = [];
+        $rWeek = $db->query("SELECT DATE_SUB(DATE(created_at), INTERVAL WEEKDAY(created_at) DAY) AS w, COUNT(*) AS c FROM requests WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 60 DAY) GROUP BY w");
+        if ($rWeek) {
+            while ($row = $rWeek->fetch_assoc()) {
+                $weekMap[$row['w']] = (int)$row['c'];
+            }
+        }
+        $weekLabels = [];
+        $weekCounts = [];
+        $thisMonday = strtotime('monday this week');
+        for ($i = 7; $i >= 0; $i--) {
+            $ts = strtotime("-{$i} weeks", $thisMonday);
+            $key = date('Y-m-d', $ts);
+            $weekLabels[] = 'Wk ' . date('M j', $ts);
+            $weekCounts[] = $weekMap[$key] ?? 0;
+        }
+
+        $monthMap = [];
+        $rMonth = $db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, COUNT(*) AS c FROM requests WHERE created_at >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 11 MONTH), '%Y-%m-01') GROUP BY m");
+        if ($rMonth) {
+            while ($row = $rMonth->fetch_assoc()) {
+                $monthMap[$row['m']] = (int)$row['c'];
+            }
+        }
+        $monthLabels = [];
+        $monthCounts = [];
+        $firstOfMonth = strtotime(date('Y-m-01'));
+        for ($i = 11; $i >= 0; $i--) {
+            $ts = strtotime("-{$i} months", $firstOfMonth);
+            $key = date('Y-m', $ts);
+            $monthLabels[] = date('M Y', $ts);
+            $monthCounts[] = $monthMap[$key] ?? 0;
+        }
+
+        $application_trends = [
+            'day' => [
+                'labels' => $dayLabels,
+                'counts' => $dayCounts,
+                'total'  => array_sum($dayCounts),
+                'period' => 'last 14 days',
+            ],
+            'week' => [
+                'labels' => $weekLabels,
+                'counts' => $weekCounts,
+                'total'  => array_sum($weekCounts),
+                'period' => 'last 8 weeks',
+            ],
+            'month' => [
+                'labels' => $monthLabels,
+                'counts' => $monthCounts,
+                'total'  => array_sum($monthCounts),
+                'period' => 'last 12 months',
+            ],
+        ];
+
+
         $title = "Admin Dashboard - " . APP_NAME;
         require_once APP_PATH . '/views/admin/dashboard.php';
     }
@@ -124,31 +197,6 @@ class AdminController {
 
         $title = "Request Details - " . APP_NAME;
         require_once APP_PATH . '/views/admin/request_view.php';
-    }
-
-    public function systemStatus() {
-        if (session_status() === PHP_SESSION_NONE) {
-            @session_start();
-        }
-
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $action = $_POST['action'] ?? '';
-
-            if ($action === 'toggle_maintenance') {
-                $mode = isset($_POST['maintenance']) && $_POST['maintenance'] === 'on' ? '1' : '0';
-                file_put_contents(ROOT_PATH . '/storage/maintenance.flag', $mode);
-                $this->audit($mode === '1' ? 'WEBSITE_PAUSED' : 'WEBSITE_REOPENED');
-                $_SESSION['success_message'] = $mode === '1' ? 'The public website is now paused. Applicants will see a "we will be back soon" message.' : 'The public website is open again.';
-            }
-
-            header('Location: ' . base_url('admin/system-status'));
-            exit;
-        }
-
-        $maintenanceMode = file_exists(ROOT_PATH . '/storage/maintenance.flag') && file_get_contents(ROOT_PATH . '/storage/maintenance.flag') === '1';
-
-        $title = 'Website Settings - ' . APP_NAME;
-        require_once APP_PATH . '/views/admin/system_status.php';
     }
 
     // ---------------------------------------------------------------------
@@ -680,6 +728,9 @@ class AdminController {
         $announcementModel = new Announcement();
 
         $action = $_POST['action'] ?? $_GET['action'] ?? null;
+        if ($action === null && $_SERVER['REQUEST_METHOD'] === 'POST' && strpos($_SERVER['REQUEST_URI'] ?? '', '/admin/announcements/delete') !== false) {
+            $action = 'delete';
+        }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'create') {
@@ -978,7 +1029,7 @@ class AdminController {
         $stmt->execute();
         $adminInfo = $stmt->get_result()->fetch_assoc() ?: [];
 
-        $title = "Admin Profile - " . APP_NAME;
+        $title = "Facilitator Profile - " . APP_NAME;
         require_once APP_PATH . '/views/admin/profile.php';
     }
 
@@ -1161,8 +1212,21 @@ class AdminController {
         $inquiryModel = new Inquiry();
         
         // Mark all as read if requested
-        if (isset($_POST['mark_all_read']) && $_POST['mark_all_read'] == '1') {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_all_read']) && $_POST['mark_all_read'] == '1') {
             $inquiryModel->markAllAsRead();
+            $_SESSION['success_message'] = 'All messages marked as read.';
+            redirect(base_url('admin/inquiries'));
+        }
+
+        // Delete an inquiry if requested
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['delete_id'])) {
+            $delId = (int)$_POST['delete_id'];
+            if ($delId > 0 && $inquiryModel->delete($delId)) {
+                $_SESSION['success_message'] = 'Message deleted.';
+                $this->audit('INQUIRY_DELETED', [], 'inquiry', $delId);
+            } else {
+                $_SESSION['error_message'] = 'Could not delete message.';
+            }
             redirect(base_url('admin/inquiries'));
         }
         
@@ -1187,128 +1251,6 @@ class AdminController {
             echo json_encode(['status' => 'error']);
         }
         exit;
-    }
-
-    /** Interactive Resident PDF Export Builder (arrange, rotate, and export all submitted data in 1 PDF). */
-    public function pdfBuilder() {
-        if (session_status() === PHP_SESSION_NONE) {
-            @session_start();
-        }
-
-        require_once APP_PATH . '/models/Request.php';
-        $requestModel = new Request();
-
-        $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
-        $allowedStatuses = ['pending', 'approved', 'rejected', 'completed'];
-        $selectedType = is_string($_GET['type'] ?? null) && in_array($_GET['type'], $allowedTypes, true) ? $_GET['type'] : '';
-        $selectedStatus = is_string($_GET['status'] ?? null) && in_array($_GET['status'], $allowedStatuses, true) ? $_GET['status'] : '';
-        $selectedRequestId = filter_var($_GET['request_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-
-        $res = $requestModel->getAll();
-        $allResidentsList = [];
-        if ($res) {
-            while ($row = $res->fetch_assoc()) {
-                $allResidentsList[] = $row;
-            }
-        }
-        $totalAllResidents = count($allResidentsList);
-
-        $matchedResidents = [];
-        foreach ($allResidentsList as $row) {
-            if ($selectedRequestId > 0 && (int) $row['id'] !== (int) $selectedRequestId) {
-                continue;
-            }
-            if ($selectedType !== '' && ($row['request_type'] ?? '') !== $selectedType) {
-                continue;
-            }
-            if ($selectedStatus !== '' && ($row['status'] ?? '') !== $selectedStatus) {
-                continue;
-            }
-            $full = $requestModel->getById((int) $row['id']);
-            if ($full) {
-                $matchedResidents[] = $full;
-            }
-        }
-
-        $builderPages = [];
-        $imageExts = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'];
-        foreach ($matchedResidents as $req) {
-            $rid = (int) $req['id'];
-            $ref = (string) ($req['reference_number'] ?? ('#' . $rid));
-            $statusLabel = ($req['status'] ?? '') === 'completed' ? 'Reviewed' : ucfirst((string) ($req['status'] ?? ''));
-
-            $builderPages[] = [
-                'type' => 'summary',
-                'request_id' => $rid,
-                'field' => '',
-                'label' => 'Submitted Form Data',
-                'resident_name' => (string) ($req['fullname'] ?? 'Resident'),
-                'program' => (string) ($req['request_type'] ?? ''),
-                'status' => $statusLabel,
-                'reference' => $ref,
-                'is_image' => false,
-                'preview_url' => '',
-                'ext' => 'FORM',
-                'rotation' => 0,
-            ];
-
-            $detailsArr = json_decode((string) ($req['details'] ?? '{}'), true);
-            $rows = program_detail_display_rows((string) ($req['details'] ?? '{}'), $rid);
-            foreach ($rows as $r) {
-                if (($r['type'] ?? '') !== 'file') {
-                    continue;
-                }
-                $storedVal = (string) ($r['value'] ?? '');
-                $matchedField = '';
-                if (is_array($detailsArr)) {
-                    foreach ($detailsArr as $k => $v) {
-                        if (is_string($k) && substr($k, -5) === '_path' && $v === $storedVal) {
-                            $matchedField = $k;
-                            break;
-                        }
-                    }
-                }
-                if ($matchedField === '') {
-                    continue;
-                }
-                $ext = strtolower(pathinfo($storedVal, PATHINFO_EXTENSION));
-                $isImg = in_array($ext, $imageExts, true);
-                $builderPages[] = [
-                    'type' => 'file',
-                    'request_id' => $rid,
-                    'field' => $matchedField,
-                    'label' => trim(preg_replace('/\s*\(document\)$/', '', (string) $r['label'])),
-                    'resident_name' => (string) ($req['fullname'] ?? 'Resident'),
-                    'program' => (string) ($req['request_type'] ?? ''),
-                    'status' => $statusLabel,
-                    'reference' => $ref,
-                    'is_image' => $isImg,
-                    'preview_url' => $isImg ? base_url('client/document?request_id=' . $rid . '&field=' . rawurlencode($matchedField) . '&inline=1') : '',
-                    'ext' => $ext ?: 'FILE',
-                    'rotation' => 0,
-                ];
-            }
-        }
-
-        if ($selectedRequestId > 0 && count($matchedResidents) === 1) {
-            $cleanName = preg_replace('/[^A-Za-z0-9]+/', '_', strtoupper((string) $matchedResidents[0]['fullname']));
-            $defaultFilename = trim($cleanName, '_') ?: 'RESIDENT_SUBMITTED_DATA';
-            $bundleTitle = $matchedResidents[0]['fullname'] . ' - Submitted Data';
-        } else {
-            $parts = ['ALL_RESIDENTS'];
-            if ($selectedType !== '') {
-                $parts[] = strtoupper($selectedType);
-            }
-            if ($selectedStatus !== '') {
-                $parts[] = strtoupper($selectedStatus);
-            }
-            $parts[] = date('Y-m-d');
-            $defaultFilename = implode('_', $parts);
-            $bundleTitle = 'All Residents Submitted Data Export';
-        }
-
-        $title = "Residents PDF Export Builder - " . APP_NAME;
-        require_once APP_PATH . '/views/admin/pdf_builder.php';
     }
 
     /** Generate and download ONE combined PDF containing all selected residents' submitted data & documents. */
@@ -1411,7 +1353,7 @@ class AdminController {
 
         if (!$result['ok'] || empty($result['bytes'])) {
             $_SESSION['error_message'] = $result['error'] ?? 'Could not generate the residents PDF.';
-            redirect(base_url('admin/requests/pdf-builder'));
+            redirect(base_url('admin/requests'));
         }
 
         $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '_', $rawFilename);

@@ -20,7 +20,7 @@ require_once APP_PATH . '/views/layouts/header.php';
                     Request <span class="text-transparent" style="-webkit-text-stroke: 1px #111111;">Details</span>
                 </h1>
                 <p class="text-lg font-bold opacity-60">
-                    Enter your email and reference number to view your application details.
+                    Enter your email address or mobile number and reference number to view your application details.
                 </p>
             </div>
 
@@ -41,17 +41,17 @@ require_once APP_PATH . '/views/layouts/header.php';
                         <input type="hidden" name="csrf_token" value="<?php echo escape_output(generate_csrf_token(), 'attr'); ?>">
 
                         <div>
-                            <label for="details-email" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Email address</label>
-                            <input type="email" id="details-email" name="email" required autocomplete="email"<?php echo (!empty($reference) && empty($email)) ? ' autofocus' : ''; ?>
-                                   placeholder="e.g. juan@example.com"
-                                   value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>"
+                            <label for="details-contact" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Email address or mobile number</label>
+                            <input type="text" id="details-contact" name="contact_or_email" required autocomplete="username"<?php echo (!empty($reference) && empty($contact_or_email)) ? ' autofocus' : ''; ?>
+                                   placeholder="e.g. juan@example.com or 09171234567"
+                                   value="<?php echo escape_output($contact_or_email ?? '', 'attr'); ?>"
                                    class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold text-optimum-dark placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">
-                            <p class="mt-2 text-xs text-slate-500">The email you used when you applied.</p>
+                            <p class="mt-2 text-xs text-slate-500">Use either the email address or mobile number you entered when applying.</p>
                         </div>
 
                         <div>
                             <label for="details-reference" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Reference number</label>
-                            <input type="text" id="details-reference" name="reference" required maxlength="16" pattern="([A-Fa-f0-9]{10}|[A-Fa-f0-9]{16})" autocomplete="off"
+                            <input type="text" id="details-reference" name="reference" required maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"
                                    placeholder="e.g. A1B2C3D4E5"
                                    value="<?php echo escape_output($reference ?? '', 'attr'); ?>"
                                    class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold uppercase tracking-widest text-optimum-dark placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">
@@ -87,7 +87,7 @@ require_once APP_PATH . '/views/layouts/header.php';
                             <i class="fas fa-folder-open"></i>
                         </div>
                         <h3 class="text-xl font-bold text-slate-800 mb-2">No Requests Found</h3>
-                        <p class="text-slate-500">We couldn't find any applications matching that email and reference number.</p>
+                        <p class="text-slate-500">We couldn't find any applications matching that email/mobile number and reference number.</p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-8">

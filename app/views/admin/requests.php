@@ -1,126 +1,132 @@
 <?php require_once APP_PATH . '/views/layouts/admin_layout_open.php'; ?>
 
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+<!-- Page Header -->
+<div class="mb-6 pb-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">All requests</h1>
-        <p class="mt-1 text-gray-500 text-sm sm:text-base">Review and manage all client applications across programs.</p>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">All Requests</h1>
+        <p class="text-[13px] text-slate-500 mt-1">Review and manage resident assistance applications across programs.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-        <a href="<?php echo base_url('admin/requests/pdf-builder'); ?>" class="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white transition-all shadow-sm">
-            <i class="fas fa-layer-group"></i> PDF Export Builder
-        </a>
-        <a href="<?php echo base_url('admin/requests/export-residents-pdf'); ?>" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-700 transition-all shadow-sm">
-            <i class="fas fa-file-pdf"></i> Export All Residents (1 PDF)
+        <a href="<?php echo base_url('admin/requests/export-residents-pdf'); ?>"
+           class="inline-flex items-center gap-2 px-4 py-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white rounded-lg text-xs font-semibold transition-colors">
+            <i class="fas fa-file-pdf text-[11px]"></i>
+            <span>Export all residents (PDF)</span>
         </a>
     </div>
 </div>
 
-<div class="glass rounded-lg p-6 shadow-premium mb-8 animate-fade-in-up">
+<!-- Filter Bar -->
+<section aria-label="Filter applications" class="mb-6 bg-white border border-slate-200 rounded-lg p-5">
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
         <!-- Search -->
-        <div class="space-y-2">
-            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Search applications</label>
-            <div class="relative group">
-                <i class="fas fa-search absolute left-5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-rose-500 transition-colors"></i>
-                <input type="text" id="searchInput" placeholder="Name, email..." class="w-full rounded-lg border border-gray-100 bg-white/50 pl-12 pr-5 py-4 text-sm text-gray-900 placeholder:text-gray-300 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 transition-all outline-none shadow-sm" onkeyup="filterTable()">
+        <div>
+            <label for="searchInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Search applications</label>
+            <div class="relative">
+                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                <input type="text" id="searchInput" placeholder="Name or email..."
+                       class="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 transition-all outline-none"
+                       onkeyup="filterTable()">
             </div>
         </div>
 
         <!-- Program -->
-        <div class="space-y-2">
-            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Program</label>
+        <div>
+            <label for="typeFilter" class="block text-xs font-semibold text-slate-700 mb-1.5">Program</label>
             <div class="relative">
-                <select id="typeFilter" class="w-full appearance-none rounded-lg border border-gray-100 bg-white/50 pl-6 pr-10 py-4 text-sm text-gray-900 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 transition-all outline-none shadow-sm" onchange="filterTable()">
-                    <option value="">All Programs</option>
+                <select id="typeFilter"
+                        class="w-full appearance-none rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2.5 text-sm text-slate-900 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 transition-all outline-none"
+                        onchange="filterTable()">
+                    <option value="">All programs</option>
                     <option value="educational">Educational</option>
                     <option value="medical">Medical</option>
                     <option value="burial">Burial</option>
                     <option value="employment">Employment</option>
                     <option value="transportation">Transportation</option>
                 </select>
-                <i class="fas fa-chevron-down absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none text-xs"></i>
+                <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs"></i>
             </div>
         </div>
 
         <!-- Status -->
-        <div class="space-y-2">
-            <label class="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em] ml-4">Current Status</label>
+        <div>
+            <label for="statusFilter" class="block text-xs font-semibold text-slate-700 mb-1.5">Current status</label>
             <div class="relative">
-                <select id="statusFilter" class="w-full appearance-none rounded-lg border border-gray-100 bg-white/50 pl-6 pr-10 py-4 text-sm text-gray-900 focus:border-rose-300 focus:bg-white focus:ring-4 focus:ring-rose-500/10 transition-all outline-none shadow-sm" onchange="filterTable()">
-                    <option value="">All Statuses</option>
+                <select id="statusFilter"
+                        class="w-full appearance-none rounded-lg border border-slate-300 bg-white pl-3.5 pr-9 py-2.5 text-sm text-slate-900 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 transition-all outline-none"
+                        onchange="filterTable()">
+                    <option value="">All statuses</option>
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
                     <option value="rejected">Rejected</option>
                     <option value="completed">Reviewed</option>
                 </select>
-                <i class="fas fa-chevron-down absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none text-xs"></i>
+                <i class="fas fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-xs"></i>
             </div>
         </div>
-
-
     </div>
-</div>
+</section>
 
-
-<div class="rounded-lg border border-gray-100 bg-white shadow-premium overflow-hidden animate-fade-in-up [animation-delay:200ms]">
+<!-- Applications Ledger Table -->
+<section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-sm" id="applicationsTable">
+        <table class="w-full text-left border-collapse" id="applicationsTable">
             <thead>
-                <tr class="bg-gray-50/50 border-b border-gray-100">
-                    <th class="text-left py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Applicant Details</th>
-                    <th class="text-left py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Program</th>
-                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Current Status</th>
-                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Date submitted</th>
-                    <th class="text-center py-4 px-6 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Actions</th>
+                <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                    <th class="py-3 px-5">Applicant</th>
+                    <th class="py-3 px-5">Program</th>
+                    <th class="py-3 px-5">Status</th>
+                    <th class="py-3 px-5">Submitted</th>
+                    <th class="py-3 px-5 text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50">
+            <tbody class="divide-y divide-slate-100 text-sm">
                 <?php
                 if (!empty($requests)):
                     foreach ($requests as $request):
-                        $statusColors = [
-                            'pending' => 'bg-amber-50 text-amber-700 ring-amber-200/50',
-                            'approved' => 'bg-emerald-50 text-emerald-700 ring-emerald-200/50',
-                            'rejected' => 'bg-rose-50 text-rose-700 ring-rose-200/50',
-                            'completed' => 'bg-blue-50 text-blue-700 ring-blue-200/50'
-                        ];
-                        $statusColor = $statusColors[$request['status']] ?? 'bg-gray-50 text-gray-600 ring-gray-200';
+                        $statusRaw = strtolower((string)($request['status'] ?? ''));
+                        $statusColor = 'text-slate-600';
+                        $dotColor = 'bg-slate-400';
+                        if ($statusRaw === 'pending') { $statusColor = 'text-amber-700'; $dotColor = 'bg-amber-500'; }
+                        elseif ($statusRaw === 'approved') { $statusColor = 'text-emerald-700'; $dotColor = 'bg-emerald-600'; }
+                        elseif ($statusRaw === 'rejected') { $statusColor = 'text-rose-700'; $dotColor = 'bg-rose-600'; }
+                        elseif ($statusRaw === 'completed') { $statusColor = 'text-slate-800'; $dotColor = 'bg-slate-800'; }
+                        $statusDisplay = $statusRaw === 'completed' ? 'Reviewed' : ucfirst($statusRaw);
                 ?>
-                <tr class="group hover:bg-gray-50/50 transition-all duration-300" data-search="<?php echo strtolower($request['fullname'] . ' ' . $request['email']); ?>" data-type="<?php echo htmlspecialchars($request['request_type'] ?? ''); ?>" data-status="<?php echo htmlspecialchars($request['status'] ?? ''); ?>">
-                    <td class="py-4 px-6" data-label="Applicant">
-                        <div class="flex items-center gap-3">
-                            <div class="h-9 w-9 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center text-gray-500 font-bold text-xs shadow-inner">
-                                <?php echo strtoupper(substr($request['fullname'], 0, 1)); ?>
-                            </div>
-                            <div>
-                                <p class="font-bold text-gray-900 group-hover:text-rose-600 transition-colors"><?php echo htmlspecialchars($request['fullname'] ?? ''); ?></p>
-                                <p class="text-[11px] text-gray-400 font-medium"><?php echo htmlspecialchars($request['email'] ?? ''); ?></p>
-                            </div>
+                <tr class="hover:bg-slate-50/80 transition-colors"
+                    data-search="<?php echo strtolower($request['fullname'] . ' ' . $request['email']); ?>"
+                    data-type="<?php echo htmlspecialchars($request['request_type'] ?? ''); ?>"
+                    data-status="<?php echo htmlspecialchars($request['status'] ?? ''); ?>">
+                    <td class="py-3.5 px-5" data-label="Applicant">
+                        <div class="font-semibold text-slate-900">
+                            <?php echo htmlspecialchars($request['fullname'] ?? ''); ?>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-0.5">
+                            <?php echo htmlspecialchars($request['email'] ?? ''); ?>
                         </div>
                     </td>
-                    <td class="py-4 px-6" data-label="Program">
-                        <span class="inline-flex items-center gap-1.5 capitalize rounded-xl bg-gray-100/80 px-3 py-1.5 text-[11px] font-bold text-gray-600 ring-1 ring-inset ring-gray-200/50">
-                            <span class="h-1.5 w-1.5 rounded-full bg-gray-400"></span>
-                            <?php echo htmlspecialchars($request['request_type'] ?? ''); ?>
+                    <td class="py-3.5 px-5 text-slate-600 capitalize" data-label="Program">
+                        <?php echo htmlspecialchars($request['request_type'] ?? ''); ?>
+                    </td>
+                    <td class="py-3.5 px-5 whitespace-nowrap" data-label="Status">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold <?php echo $statusColor; ?>">
+                            <span class="h-1.5 w-1.5 rounded-full <?php echo $dotColor; ?>"></span>
+                            <?php echo htmlspecialchars($statusDisplay); ?>
                         </span>
                     </td>
-                    <td class="text-center py-4 px-6" data-label="Status">
-                        <span class="<?php echo $statusColor; ?> inline-flex px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider ring-1 shadow-sm">
-                            <?php echo htmlspecialchars($request['status'] === 'completed' ? 'reviewed' : ($request['status'] ?? '')); ?>
-                        </span>
+                    <td class="py-3.5 px-5 text-xs text-slate-500 tabular-nums whitespace-nowrap" data-label="Submitted">
+                        <?php echo date('M d, Y', strtotime($request['created_at'] ?? 'now')); ?>
                     </td>
-                    <td class="text-center py-4 px-6" data-label="Submitted">
-                        <span class="text-gray-500 font-semibold tabular-nums text-xs">
-                            <?php echo date('M d, Y', strtotime($request['created_at'] ?? 'now')); ?>
-                        </span>
-                    </td>
-                    <td class="text-center py-4 px-6 row-actions">
-                        <div class="flex items-center justify-center gap-3">
-                            <a href="<?php echo base_url('admin/requests/view?id=' . $request['id']); ?>" class="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm" title="Review">
-                                <i class="fas fa-eye text-xs"></i>
+                    <td class="py-3.5 px-5 text-right whitespace-nowrap row-actions">
+                        <div class="inline-flex items-center justify-end gap-2">
+                            <a href="<?php echo base_url('admin/requests/view?id=' . $request['id']); ?>"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
+                               title="Review">
+                                Open
                             </a>
-                            <button type="button" onclick="quickApprove(<?php echo (int)$request['id']; ?>)" class="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" title="Review &amp; approve">
-                                <i class="fas fa-check text-xs"></i>
+                            <button type="button" onclick="quickApprove(<?php echo (int)$request['id']; ?>)"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 hover:text-[#b91c1c] border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
+                                    title="Review &amp; approve">
+                                <i class="fas fa-check text-[11px]"></i>
                             </button>
                         </div>
                     </td>
@@ -128,19 +134,20 @@
                 <?php endforeach; ?>
                 <?php else: ?>
                 <tr>
-                    <td colspan="5" class="py-20 text-center">
-                        <div class="inline-flex h-16 w-16 items-center justify-center rounded-full bg-gray-50 text-gray-300 mb-4 shadow-inner">
-                            <i class="fas fa-inbox text-2xl"></i>
+                    <td colspan="5" class="py-12 px-5">
+                        <div class="max-w-md">
+                            <p class="text-sm font-semibold text-slate-800">No applications found</p>
+                            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                Resident assistance requests will appear here once submitted through the public portal.
+                            </p>
                         </div>
-                        <p class="text-gray-400 font-bold uppercase tracking-widest text-xs">No applications found</p>
                     </td>
                 </tr>
                 <?php endif; ?>
             </tbody>
         </table>
     </div>
-</div>
-
+</section>
 
 <script>
     function filterTable() {
@@ -168,8 +175,6 @@
     function exportData() {
         window.location.href = '<?php echo base_url('admin/export/csv'); ?>';
     }
-
-
 </script>
 
 <?php require_once APP_PATH . '/views/layouts/admin_layout_close.php'; ?>

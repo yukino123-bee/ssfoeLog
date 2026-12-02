@@ -120,8 +120,8 @@ $post_max_size_bytes = $val;
                         <!-- Contact Row -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">Email Address <span class="text-xs font-normal text-slate-400 ml-1">(e.g. name@email.com)</span></label>
-                                <input type="email" name="email" required placeholder="" 
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Email Address <span class="text-xs font-normal text-slate-400 ml-1">(Optional &middot; e.g. name@email.com)</span></label>
+                                <input type="email" name="email" placeholder="" 
                                        value="<?php echo htmlspecialchars($_SESSION['client_autofill_email'] ?? ''); ?>"
                                        class="w-full px-6 py-4 bg-slate-50 border border-slate-200 rounded-xl outline-none text-slate-900 transition-all focus:border-optimum-red focus:bg-white">
                             </div>
@@ -171,9 +171,9 @@ $post_max_size_bytes = $val;
                             <div class="relative group">
                                 <input type="file" name="statement" id="statement"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept="image/*,.pdf,.doc,.docx">
-                                <div class="px-5 py-3 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
-                                    <span class="text-lg mr-3">🖼️</span>
-                                    <span class="text-xs font-bold text-slate-500">Upload Statement</span>
+                                <div class="px-5 py-3 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center gap-2.5 text-slate-500 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
+                                    <i class="fas fa-cloud-upload-alt text-sm text-slate-400"></i>
+                                    <span class="text-xs font-bold text-slate-600">Upload Statement <span class="font-normal text-slate-400">(Image, PDF, or Word)</span></span>
                                 </div>
                             </div>
                         </div>
@@ -389,9 +389,12 @@ $post_max_size_bytes = $val;
                                 <input type="file" name="<?php echo $key; ?>" required 
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                        accept="image/*,.pdf,.doc,.docx">
-                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
-                                    <span class="text-lg mr-3">🖼️</span>
-                                    <span class="text-xs font-bold text-slate-500">Click or drop to upload</span>
+                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-center text-slate-500 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-cloud-upload-alt text-sm text-slate-400"></i>
+                                        <span class="text-xs font-bold text-slate-600">Click or drop to upload</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 mt-1">Image, PDF, or Word (max 10 MB)</span>
                                 </div>
                             </div>
                         </div>
@@ -412,9 +415,12 @@ $post_max_size_bytes = $val;
                             <div class="relative group">
                                 <input type="file" name="resume" id="resume" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
-                                    <span class="text-lg mr-3">🖼️</span>
-                                    <span class="text-xs font-bold text-slate-500">Click or drop to upload</span>
+                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-center text-slate-500 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-cloud-upload-alt text-sm text-slate-400"></i>
+                                        <span class="text-xs font-bold text-slate-600">Click or drop to upload</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 mt-1">Image, PDF, or Word (max 10 MB)</span>
                                 </div>
                             </div>
                         </div>
@@ -423,9 +429,12 @@ $post_max_size_bytes = $val;
                             <div class="relative group">
                                 <input type="file" name="recommendation" id="recommendation" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
-                                    <span class="text-lg mr-3">🖼️</span>
-                                    <span class="text-xs font-bold text-slate-500">Click or drop to upload</span>
+                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-center text-slate-500 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-cloud-upload-alt text-sm text-slate-400"></i>
+                                        <span class="text-xs font-bold text-slate-600">Click or drop to upload</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 mt-1">Image, PDF, or Word (max 10 MB)</span>
                                 </div>
                             </div>
                         </div>
@@ -434,9 +443,12 @@ $post_max_size_bytes = $val;
                             <div class="relative group">
                                 <input type="file" name="endorsement" id="endorsement" accept="image/*,.pdf,.doc,.docx"
                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-slate-400 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
-                                    <span class="text-lg mr-3">🖼️</span>
-                                    <span class="text-xs font-bold text-slate-500">Click or drop to upload</span>
+                                <div class="px-5 py-4 bg-slate-50 border-2 border-dashed border-slate-200 rounded-xl flex flex-col items-center justify-center text-center text-slate-500 transition-all group-hover:bg-slate-100 group-hover:border-optimum-red">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-cloud-upload-alt text-sm text-slate-400"></i>
+                                        <span class="text-xs font-bold text-slate-600">Click or drop to upload</span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 mt-1">Image, PDF, or Word (max 10 MB)</span>
                                 </div>
                             </div>
                         </div>
@@ -493,27 +505,146 @@ $post_max_size_bytes = $val;
                 });
             }
 
-            // Check file upload sizes before submitting
+            // Auto-reduce large images to fit system limits before submitting
             const form = document.getElementById('request-form');
             const maxPayloadSize = <?php echo (int) $post_max_size_bytes; ?>; // in bytes
-            
-            form.addEventListener('submit', function(e) {
-                let totalSize = 0;
-                const fileInputs = form.querySelectorAll('input[type="file"]');
-                fileInputs.forEach(input => {
-                    if (input.files && input.files.length > 0) {
-                        for (let i = 0; i < input.files.length; i++) {
-                            totalSize += input.files[i].size;
+            const maxSingleFileBytes = Math.min(10 * 1024 * 1024, Math.max(1024 * 1024, maxPayloadSize - 500000));
+            const compressibleImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'];
+
+            function formatBytesLabel(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1048576) return (bytes / 1024).toFixed(0) + ' KB';
+                return (bytes / 1048576).toFixed(2) + ' MB';
+            }
+
+            function compressImageToLimit(file, targetBytes) {
+                return new Promise((resolve) => {
+                    if (!file || !compressibleImageTypes.includes((file.type || '').toLowerCase()) || file.size <= targetBytes) {
+                        resolve({ file: file, reduced: false });
+                        return;
+                    }
+                    const img = new Image();
+                    const objectUrl = URL.createObjectURL(file);
+                    img.onload = async function () {
+                        URL.revokeObjectURL(objectUrl);
+                        const attempts = [
+                            [2200, 0.84],
+                            [1800, 0.74],
+                            [1400, 0.64],
+                            [1100, 0.54],
+                            [900, 0.44],
+                            [720, 0.36]
+                        ];
+                        let bestBlob = null;
+                        for (const [maxDim, quality] of attempts) {
+                            const scale = Math.min(1, maxDim / Math.max(1, Math.max(img.naturalWidth, img.naturalHeight)));
+                            const w = Math.max(1, Math.round(img.naturalWidth * scale));
+                            const h = Math.max(1, Math.round(img.naturalHeight * scale));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            if (!ctx) break;
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, w, h);
+                            ctx.drawImage(img, 0, 0, w, h);
+                            const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+                            if (blob) {
+                                bestBlob = blob;
+                                if (blob.size <= targetBytes) {
+                                    break;
+                                }
+                            }
                         }
+                        if (bestBlob && bestBlob.size < file.size) {
+                            const baseName = file.name.replace(/\.[^.]+$/, '') || 'document';
+                            const reducedFile = new File([bestBlob], baseName + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+                            resolve({ file: reducedFile, reduced: true });
+                        } else {
+                            resolve({ file: file, reduced: false });
+                        }
+                    };
+                    img.onerror = function () {
+                        URL.revokeObjectURL(objectUrl);
+                        resolve({ file: file, reduced: false });
+                    };
+                    img.src = objectUrl;
+                });
+            }
+
+            function replaceInputFile(input, newFile) {
+                if (typeof DataTransfer === 'undefined') return;
+                const dt = new DataTransfer();
+                dt.items.add(newFile);
+                input.files = dt.files;
+            }
+
+            function updateUploadBoxText(input, file, reduced) {
+                const box = input.nextElementSibling;
+                if (!box) return;
+                const labelEl = box.querySelector('span.font-bold');
+                if (labelEl && file) {
+                    labelEl.textContent = file.name + ' (' + formatBytesLabel(file.size) + (reduced ? ' · auto-reduced' : '') + ')';
+                    box.classList.add('border-emerald-300', 'bg-emerald-50/40');
+                }
+            }
+
+            form.querySelectorAll('input[type="file"]').forEach(input => {
+                input.addEventListener('change', async function () {
+                    const file = this.files && this.files[0];
+                    if (!file) return;
+                    const softTarget = Math.min(maxSingleFileBytes, 2.5 * 1024 * 1024);
+                    if (compressibleImageTypes.includes((file.type || '').toLowerCase()) && file.size > softTarget) {
+                        const result = await compressImageToLimit(file, softTarget);
+                        if (result.reduced) {
+                            replaceInputFile(this, result.file);
+                        }
+                        updateUploadBoxText(this, result.file, result.reduced);
+                    } else {
+                        updateUploadBoxText(this, file, false);
                     }
                 });
-                
-                // Maintain a small buffer (approx 500KB) for other text/form fields
-                if (totalSize > (maxPayloadSize - 500000)) {
+            });
+
+            let bypassingSubmitCheck = false;
+            form.addEventListener('submit', async function(e) {
+                if (bypassingSubmitCheck) return;
+
+                const fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
+                const calcTotal = () => fileInputs.reduce((sum, inp) => {
+                    if (!inp.files) return sum;
+                    for (let i = 0; i < inp.files.length; i++) sum += inp.files[i].size;
+                    return sum;
+                }, 0);
+
+                const safeMaxTotal = Math.max(512 * 1024, maxPayloadSize - 500000);
+                let totalSize = calcTotal();
+
+                // If combined files still exceed limit, aggressively compress any image inputs to fit
+                if (totalSize > safeMaxTotal) {
                     e.preventDefault();
+                    const imageInputs = fileInputs.filter(inp => inp.files && inp.files[0] && compressibleImageTypes.includes((inp.files[0].type || '').toLowerCase()));
+                    if (imageInputs.length > 0) {
+                        const perImageBudget = Math.max(200 * 1024, Math.floor((safeMaxTotal * 0.85) / imageInputs.length));
+                        for (const inp of imageInputs) {
+                            const res = await compressImageToLimit(inp.files[0], perImageBudget);
+                            if (res.reduced) {
+                                replaceInputFile(inp, res.file);
+                                updateUploadBoxText(inp, res.file, true);
+                            }
+                        }
+                        totalSize = calcTotal();
+                    }
+
+                    if (totalSize <= safeMaxTotal) {
+                        bypassingSubmitCheck = true;
+                        form.submit();
+                        return;
+                    }
+
                     AppDialog.notice({
                         title: 'Your files are too large',
-                        message: 'The files you chose add up to ' + (totalSize / 1048576).toFixed(2) + ' MB. Please use smaller files so that everything together is under ' + (maxPayloadSize / 1048576).toFixed(2) + ' MB.',
+                        message: 'Even after automatic compression, your files add up to ' + (totalSize / 1048576).toFixed(2) + ' MB. Please use smaller PDF/Word files so everything together stays under ' + (maxPayloadSize / 1048576).toFixed(2) + ' MB.',
                         tone: 'warning'
                     });
                 }

@@ -286,3 +286,57 @@ if (!function_exists('get_client_ip')) {
     }
 }
 
+/**
+ * Retrieve the active Facilitator/Admin contact info (email, phone, name, office)
+ * from the database so public Contact Us and Footer always stay in sync.
+ */
+if (!function_exists('get_admin_contact_info')) {
+    function get_admin_contact_info(): array {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+        $cached = [
+            'fullname' => 'SSFO Facilitator',
+            'email' => 'support@communifund.gov',
+            'phone' => 'Not set',
+            'office' => "Support Services Facilitator's Office",
+        ];
+        try {
+            if (!function_exists('get_db_connection')) {
+                return $cached;
+            }
+            $db = get_db_connection();
+            $sql = "SELECT u.fullname, u.email, u.phone AS user_phone, a.phone AS info_phone, a.department
+                    FROM users u
+                    LEFT JOIN admin_info a ON a.user_id = u.id
+                    WHERE u.role = 'admin'
+                    ORDER BY u.id ASC
+                    LIMIT 1";
+            $res = $db->query($sql);
+            if ($res && ($row = $res->fetch_assoc())) {
+                if (!empty(trim((string) ($row['fullname'] ?? '')))) {
+                    $cached['fullname'] = trim((string) $row['fullname']);
+                }
+                if (!empty(trim((string) ($row['email'] ?? '')))) {
+                    $cached['email'] = trim((string) $row['email']);
+                }
+                $phone = trim((string) ($row['info_phone'] ?? ''));
+                if ($phone === '') {
+                    $phone = trim((string) ($row['user_phone'] ?? ''));
+                }
+                if ($phone !== '') {
+                    $cached['phone'] = $phone;
+                }
+                if (!empty(trim((string) ($row['department'] ?? '')))) {
+                    $cached['office'] = trim((string) $row['department']);
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('get_admin_contact_info error: ' . $e->getMessage());
+        }
+        return $cached;
+    }
+}
+
+

@@ -54,6 +54,7 @@ class RequestController {
         $requestModel = new Request();
         
         $email = '';
+        $contact_or_email = '';
         $reference = '';
         $requests = [];
         $searched = false;
@@ -63,12 +64,18 @@ class RequestController {
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+            $contact_or_email = is_string($_POST['contact_or_email'] ?? null)
+                ? trim($_POST['contact_or_email'])
+                : (is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '');
+            $email = $contact_or_email;
             $reference = is_string($_POST['reference'] ?? null) ? strtoupper(trim($_POST['reference'])) : '';
 
-            if (filter_var($email, FILTER_VALIDATE_EMAIL)
-                && is_reference_number($reference)) {
-                $requests = $requestModel->getByEmailAndReferenceWithDetails($email, $reference);
+            $digitsOnly = preg_replace('/\D+/', '', $contact_or_email);
+            $isEmail = filter_var($contact_or_email, FILTER_VALIDATE_EMAIL) !== false;
+            $isPhone = preg_match('/^(09\d{9}|639\d{9})$/', $digitsOnly) === 1;
+
+            if (($isEmail || $isPhone) && is_reference_number($reference)) {
+                $requests = $requestModel->getByContactOrEmailAndReferenceWithDetails($contact_or_email, $reference);
                 $searched = true;
                 if (!empty($requests)) {
                     session_regenerate_id(true);
@@ -76,6 +83,8 @@ class RequestController {
                 foreach ($requests as $matchedRequest) {
                     $this->authorizeRequestForSession((int) $matchedRequest['id']);
                 }
+            } else {
+                $searched = true;
             }
         }
         
@@ -349,20 +358,23 @@ class RequestController {
             $fullname = trim($firstname . (empty($middlename) ? "" : " " . $middlename) . " " . $lastname);
             $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
 
-            if ($requestModel->hasDuplicateActiveRequestByEmail($email, $request_type)) {
+            if ($email !== '' && $requestModel->hasDuplicateActiveRequestByEmail($email, $request_type)) {
                 $_SESSION['error_message'] = "You already have a pending or approved " . ucfirst($request_type) . " request. Please wait for it to be resolved before submitting a new one.";
                 redirect(base_url('client/' . $request_type));
             }
 
             $details = $this->sanitizeDetails($_POST);
 
-            $validation_errors = validate_input($_POST, [
+            $validationRules = [
                 'firstname' => ['required' => true, 'max_length' => 100],
                 'lastname' => ['required' => true, 'max_length' => 100],
-                'email' => ['required' => true, 'email' => true, 'max_length' => 254],
                 'request_type' => ['required' => true],
                 'contact' => ['required' => true, 'min_length' => 11, 'max_length' => 11],
-            ]);
+            ];
+            if ($email !== '') {
+                $validationRules['email'] = ['email' => true, 'max_length' => 254];
+            }
+            $validation_errors = validate_input($_POST, $validationRules);
             if ($validation_errors) {
                 $_SESSION['error_message'] = implode(' ', $validation_errors);
                 redirect(base_url('client/' . $request_type));
@@ -371,15 +383,18 @@ class RequestController {
             // The phone number or email that passed the one-time code must be the one on the form.
             if (!empty($_SESSION['client_otp_verified'])) {
                 require_once APP_PATH . '/helpers/sms.php';
+                $verifiedChannel = (string) ($_SESSION['client_verified_channel'] ?? '');
                 $verifiedTarget = (string) ($_SESSION['client_verified_target'] ?? '');
-                $submittedTarget = ($_SESSION['client_verified_channel'] ?? '') === 'sms'
-                    ? format_ph_number((string) ($_POST['contact'] ?? ''))
-                    : strtolower($email);
-                if ($verifiedTarget === '' || !hash_equals(strtolower($verifiedTarget), strtolower($submittedTarget))) {
+                if ($verifiedChannel === 'sms') {
+                    $submittedTarget = format_ph_number((string) ($_POST['contact'] ?? ''));
+                    if ($verifiedTarget === '' || !hash_equals(strtolower($verifiedTarget), strtolower($submittedTarget))) {
+                        audit_event(null, 'SUBMIT_IDENTITY_MISMATCH', ['type' => $request_type]);
+                        $_SESSION['error_message'] = 'Please use the same mobile number you verified with the code.';
+                        redirect(base_url('client/' . $request_type));
+                    }
+                } elseif ($email !== '' && ($verifiedTarget === '' || !hash_equals(strtolower($verifiedTarget), strtolower($email)))) {
                     audit_event(null, 'SUBMIT_IDENTITY_MISMATCH', ['type' => $request_type]);
-                    $_SESSION['error_message'] = ($_SESSION['client_verified_channel'] ?? '') === 'sms'
-                        ? 'Please use the same mobile number you verified with the code.'
-                        : 'Please use the same email address you verified with the code.';
+                    $_SESSION['error_message'] = 'Please use the same email address you verified with the code, or leave Email Address blank.';
                     redirect(base_url('client/' . $request_type));
                 }
             }
@@ -411,7 +426,8 @@ class RequestController {
                     redirect(base_url('client/' . $request_type));
                 }
                 if ($file['error'] === UPLOAD_ERR_OK) {
-                    if (!is_uploaded_file($file['tmp_name']) || $file['size'] <= 0 || $file['size'] > $maxSize) {
+                    $hardCeiling = 50 * 1024 * 1024; // 50MB absolute safety ceiling before reduction
+                    if (!is_uploaded_file($file['tmp_name']) || $file['size'] <= 0 || $file['size'] > $hardCeiling) {
                         $cleanupFiles();
                         $_SESSION['error_message'] = "File too large for $key.";
                         redirect(base_url('client/' . $request_type));
@@ -428,6 +444,24 @@ class RequestController {
                     $targetPath = $uploadDir . $newName;
 
                     if (move_uploaded_file($file['tmp_name'], $targetPath)) {
+                        if (filesize($targetPath) > $maxSize) {
+                            $reduced = pdf_reduce_file_to_limit($targetPath, $classified, $maxSize);
+                            if (!$reduced || filesize($targetPath) > $maxSize) {
+                                @unlink($targetPath);
+                                $cleanupFiles();
+                                $_SESSION['error_message'] = "File too large for $key (max 10 MB) and could not be automatically reduced.";
+                                redirect(base_url('client/' . $request_type));
+                            }
+                            if ($classified['ext'] !== $ext) {
+                                $ext = $classified['ext'];
+                                $renamedName = $request_type . '_' . bin2hex(random_bytes(16)) . '_' . $safeKey . '.' . $ext;
+                                $renamedPath = $uploadDir . $renamedName;
+                                if (@rename($targetPath, $renamedPath)) {
+                                    $newName = $renamedName;
+                                    $targetPath = $renamedPath;
+                                }
+                            }
+                        }
                         if (function_exists('crypto_encrypt_file_in_place') && !crypto_encrypt_file_in_place($targetPath, 'file')) {
                             @unlink($targetPath);
                             $cleanupFiles();
@@ -453,7 +487,7 @@ class RequestController {
                 }
             }
 
-            $reference_number = strtoupper(bin2hex(random_bytes(8)));
+            $reference_number = strtoupper(bin2hex(random_bytes(5)));
 
             $data = [
                 'reference_number' => $reference_number,

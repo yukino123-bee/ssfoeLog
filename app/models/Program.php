@@ -95,8 +95,9 @@ class Program {
                 throw new Exception($stmt->error);
             }
 
+            $insertId = $this->db->insert_id;
             $this->db->commit();
-            return $this->db->insert_id;
+            return $insertId;
         } catch (Exception $e) {
             $this->db->rollback();
             return false;

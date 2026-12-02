@@ -26,6 +26,12 @@ require_once APP_PATH . '/views/layouts/header.php';
 
             <!-- Search Form -->
             <div class="max-w-xl mx-auto mb-16 px-4">
+                <?php if (!empty($_SESSION['success_message'])): ?>
+                    <div class="mb-6 p-5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-sm flex items-start gap-3">
+                        <i class="fas fa-check-circle text-emerald-600 mt-0.5 shrink-0"></i>
+                        <div class="leading-relaxed"><?php echo htmlspecialchars($_SESSION['success_message']); unset($_SESSION['success_message']); ?></div>
+                    </div>
+                <?php endif; ?>
                 <div class="bg-white shadow-2xl border border-gray-100 p-6 md:p-10">
                     <div class="flex items-center gap-4 mb-8">
                         <div class="w-12 h-12 bg-optimum-red flex items-center justify-center text-white text-lg flex-shrink-0">
@@ -43,7 +49,7 @@ require_once APP_PATH . '/views/layouts/header.php';
                         <div>
                             <label for="track-identifier" class="block text-xs font-black text-slate-600 uppercase tracking-widest mb-2">Reference number</label>
                             <input type="text" id="track-identifier" name="identifier" required
-                                   maxlength="16" pattern="([A-Fa-f0-9]{10}|[A-Fa-f0-9]{16})" autocomplete="off"
+                                   maxlength="10" pattern="[A-Fa-f0-9]{10}" autocomplete="off"
                                    value="<?php echo escape_output($identifier ?? '', 'attr'); ?>"
                                    placeholder="e.g. A1B2C3D4E5"
                                    class="w-full bg-slate-50 border border-slate-200 px-4 py-4 text-base font-semibold uppercase tracking-widest text-optimum-dark placeholder:text-slate-400 placeholder:font-normal placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:border-optimum-red focus:bg-white transition-colors">

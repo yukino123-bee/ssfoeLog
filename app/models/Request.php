@@ -112,6 +112,66 @@ class Request {
         return $results;
     }
 
+    /**
+     * Find a request by its reference number and verify ownership using either
+     * the applicant's email address or their submitted mobile number.
+     */
+    public function getByContactOrEmailAndReferenceWithDetails(string $contactOrEmail, string $reference): array {
+        $stmt = $this->db->prepare("SELECT * FROM requests WHERE reference_number = ? LIMIT 1");
+        $stmt->bind_param("s", $reference);
+        $stmt->execute();
+        $master = $stmt->get_result()->fetch_assoc();
+        if (!$master) {
+            return [];
+        }
+
+        if (isset($master['details']) && function_exists('crypto_decrypt_string')) {
+            $master['details'] = crypto_decrypt_string((string) $master['details'], 'db-field');
+        }
+
+        $allowedTypes = ['educational', 'medical', 'burial', 'employment', 'transportation'];
+        if (in_array($master['request_type'] ?? '', $allowedTypes, true)) {
+            $table = 'req_' . $master['request_type'];
+            $detailStmt = $this->db->prepare("SELECT * FROM $table WHERE request_id = ?");
+            if ($detailStmt) {
+                $detailStmt->bind_param('i', $master['id']);
+                $detailStmt->execute();
+                $detail = $detailStmt->get_result()->fetch_assoc();
+                if ($detail) {
+                    unset($detail['id'], $detail['request_id']);
+                    $master['details'] = $this->mergeDetails($master['details'] ?? '', $detail);
+                }
+            }
+        }
+
+        $input = trim($contactOrEmail);
+        $matched = false;
+
+        if (filter_var($input, FILTER_VALIDATE_EMAIL)) {
+            $storedEmail = trim((string) ($master['email'] ?? ''));
+            if ($storedEmail !== '' && hash_equals(strtolower($storedEmail), strtolower($input))) {
+                $matched = true;
+            }
+        } else {
+            $normalizePhone = static function (string $p): string {
+                $digits = preg_replace('/\D+/', '', $p);
+                if (strpos($digits, '63') === 0 && strlen($digits) === 12) {
+                    return '0' . substr($digits, 2);
+                }
+                return $digits;
+            };
+            $inputPhone = $normalizePhone($input);
+            $detailsArr = json_decode((string) ($master['details'] ?? '{}'), true);
+            $storedContact = is_array($detailsArr) ? trim((string) ($detailsArr['contact'] ?? '')) : '';
+            $storedPhone = $normalizePhone($storedContact);
+            if ($inputPhone !== '' && strlen($inputPhone) === 11 && $storedPhone !== '' && hash_equals($storedPhone, $inputPhone)) {
+                $matched = true;
+            }
+        }
+
+        return $matched ? [$master] : [];
+    }
+
     /** The master row exactly as submitted (details JSON decrypted if encrypted at rest). */
     public function getRawById($id) {
         $stmt = $this->db->prepare("SELECT * FROM requests WHERE id = ?");

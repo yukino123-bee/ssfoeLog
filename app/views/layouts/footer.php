@@ -47,14 +47,17 @@
                         <span class="text-optimum-red mt-1 flex-shrink-0"><i class="fas fa-map-marker-alt"></i></span>
                         <span>Communifund Assistance System<br>San Miguel, Zamboanga del Sur, Philippines</span>
                     </li>
+                    <?php $footerContact = function_exists('get_admin_contact_info') ? get_admin_contact_info() : ['email' => 'support@communifund.gov', 'phone' => '']; ?>
                     <li class="flex items-center space-x-4">
                         <span class="text-optimum-red flex-shrink-0"><i class="fas fa-envelope"></i></span>
-                        <a href="mailto:support@communifund.gov" class="hover:text-white transition-colors">support@communifund.gov</a>
+                        <a href="mailto:<?php echo htmlspecialchars($footerContact['email']); ?>" class="hover:text-white transition-colors"><?php echo htmlspecialchars($footerContact['email']); ?></a>
                     </li>
+                    <?php if (!empty($footerContact['phone']) && $footerContact['phone'] !== 'Not set'): ?>
                     <li class="flex items-center space-x-4">
                         <span class="text-optimum-red flex-shrink-0"><i class="fas fa-phone"></i></span>
-                        <span>+63 918 743 9096</span>
+                        <span><?php echo htmlspecialchars($footerContact['phone']); ?></span>
                     </li>
+                    <?php endif; ?>
                 </ul>
             </div>
 

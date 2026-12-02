@@ -54,4 +54,10 @@ class Inquiry {
         $stmt = $this->db->prepare("UPDATE inquiries SET is_read = 1 WHERE is_read = 0");
         return $stmt->execute();
     }
+
+    public function delete($id) {
+        $stmt = $this->db->prepare("DELETE FROM inquiries WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        return $stmt->execute();
+    }
 }

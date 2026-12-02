@@ -1,5 +1,5 @@
 <!-- Top Navbar (Enterprise Clean Style) -->
-<header class="fixed top-0 left-0 lg:left-72 w-full lg:w-[calc(100%-18rem)] z-[60] h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center px-4 sm:px-6 lg:px-8 transition-all duration-300">
+<header class="fixed top-0 left-0 lg:left-72 w-full lg:w-[calc(100%-18rem)] z-[60] h-16 bg-white border-b border-slate-200 flex items-center px-4 sm:px-6 lg:px-8 transition-all duration-300">
     <div class="flex items-center justify-between gap-4 w-full min-w-0">
         <!-- Mobile toggle + Search -->
         <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -147,7 +147,7 @@
             <!-- User Profile -->
             <a href="<?php echo base_url('admin/profile'); ?>" class="flex items-center space-x-3 group cursor-pointer pl-2 sm:pl-4 text-right transition-colors">
                 <div class="flex flex-col items-end hidden sm:flex min-w-0">
-                    <p class="text-[13px] font-bold text-slate-900 group-hover:text-[#e11d48] transition-colors leading-tight truncate max-w-[10rem] lg:max-w-[14rem]">
+                    <p class="text-[13px] font-bold text-slate-900 group-hover:text-[#b91c1c] transition-colors leading-tight truncate max-w-[10rem] lg:max-w-[14rem]">
                         <?php echo htmlspecialchars($_SESSION['user_fullname'] ?? 'Admin User'); ?>
                     </p>
                     <p class="text-[11px] font-semibold text-slate-500 leading-none mt-1">Facilitator</p>

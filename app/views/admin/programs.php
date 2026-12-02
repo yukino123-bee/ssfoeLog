@@ -1,146 +1,175 @@
+<?php
+$programCount = is_array($allPrograms ?? null) ? count($allPrograms) : 0;
+?>
 <?php require_once APP_PATH . '/views/layouts/admin_layout_open.php'; ?>
 
-<div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+<!-- Page Header -->
+<div class="mb-6 pb-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
     <div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">Programs</h1>
-        <p class="mt-1 text-gray-500 text-sm sm:text-base">Add, change or remove the kinds of assistance people can apply for.</p>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Programs</h1>
+        <p class="text-[13px] text-slate-500 mt-1">Manage the assistance programs available to residents.</p>
     </div>
-    <button type="button" onclick="openAddProgramModal()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-rose-700 transition">
-        <i class="fas fa-plus"></i> Add Program
+    <button type="button" onclick="openAddProgramModal()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white rounded-lg text-xs font-semibold transition-colors self-start sm:self-auto">
+        <i class="fas fa-plus text-[11px]"></i>
+        <span>Add program</span>
     </button>
 </div>
 
 <?php if (!empty($_SESSION['success_message'])): ?>
-    <div class="mb-6 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm font-medium flex items-center gap-3">
-        <i class="fas fa-check-circle text-emerald-600"></i>
-        <?php echo htmlspecialchars($_SESSION['success_message']); unset($_SESSION['success_message']); ?>
+    <div class="mb-6 px-4 py-3 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 text-sm flex items-center gap-2.5">
+        <i class="fas fa-check-circle text-emerald-600 text-xs shrink-0"></i>
+        <span><?php echo htmlspecialchars($_SESSION['success_message']); unset($_SESSION['success_message']); ?></span>
     </div>
 <?php endif; ?>
 
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+<!-- Minimal Programs List -->
+<section class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-900">Assistance programs</h2>
+        <span class="text-xs font-medium text-slate-500 tabular-nums">
+            <?php echo number_format($programCount); ?> <?php echo $programCount === 1 ? 'program' : 'programs'; ?>
+        </span>
+    </div>
+
     <?php if (!empty($allPrograms)): ?>
-        <?php foreach ($allPrograms as $program): ?>
-            <div class="flex flex-col h-full rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md hover:border-rose-100 transition-all group">
-                <div class="flex items-start justify-between mb-4">
-                    <div class="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 group-hover:scale-105 transition-transform">
-                        <i class="fas fa-<?php echo htmlspecialchars($program['icon'] ?? 'folder'); ?> text-lg"></i>
-                    </div>
-                    <div class="flex gap-1">
-                        <a href="<?php echo base_url('admin/programs/edit?id=' . (int)$program['id']); ?>" class="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition" title="Edit">
-                            <i class="fas fa-edit"></i>
-                        </a>
-                        <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" class="inline" data-confirm="This program and its settings will be removed. Applications already received are not deleted." data-confirm-title="Delete this program?" data-confirm-button="Yes, delete program" data-confirm-tone="danger">
-                            <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
-                            <input type="hidden" name="id" value="<?php echo (int)$program['id']; ?>">
-                            <button type="submit" class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete">
-                                <i class="fas fa-trash"></i>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-                <h3 class="text-lg font-semibold text-gray-900 mb-1"><?php echo htmlspecialchars($program['name'] ?? ''); ?></h3>
-                <p class="text-sm text-gray-500 mb-4 line-clamp-2 min-h-[2.5rem]"><?php echo htmlspecialchars($program['description'] ?? 'No description'); ?></p>
-                <div class="mb-4">
-                    <span class="<?php echo ($program['status'] === 'active' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-gray-100 text-gray-600 ring-gray-200'); ?> px-2.5 py-1 rounded-full text-xs font-semibold uppercase ring-1 inline-block">
-                        <?php echo htmlspecialchars($program['status'] ?? 'active'); ?>
-                    </span>
-                </div>
-                <div class="rounded-xl bg-gray-50 border border-gray-100 p-4 mb-4">
-                    <div class="grid grid-cols-2 gap-3 text-xs">
-                        <div>
-                            <p class="text-gray-500 font-medium">Total</p>
-                            <p class="text-xl font-bold text-gray-900"><?php echo number_format($program['stats_total'] ?? 0); ?></p>
-                        </div>
-                        <div>
-                            <p class="text-gray-500 font-medium">Approved</p>
-                            <p class="text-lg font-bold text-emerald-600"><?php echo number_format($program['stats_approved'] ?? 0); ?></p>
-                        </div>
-                        <div>
-                            <p class="text-gray-500 font-medium">Pending</p>
-                            <p class="text-lg font-bold text-amber-600"><?php echo number_format($program['stats_pending'] ?? 0); ?></p>
-                        </div>
-                        <div>
-                            <p class="text-gray-500 font-medium">Rejected</p>
-                            <p class="text-lg font-bold text-red-600"><?php echo number_format($program['stats_rejected'] ?? 0); ?></p>
-                        </div>
-                    </div>
-                </div>
-                <a href="<?php echo base_url('admin/requests?type=' . urlencode($program['name'])); ?>" class="mt-auto w-full block text-center rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100 transition">
-                    View applications
-                </a>
-            </div>
-        <?php endforeach; ?>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                        <th class="py-3 px-5">Program</th>
+                        <th class="py-3 px-5">Status</th>
+                        <th class="py-3 px-5">Applications</th>
+                        <th class="py-3 px-5 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                    <?php foreach ($allPrograms as $program): ?>
+                        <?php
+                        $isActive = ($program['status'] ?? 'active') === 'active';
+                        $progStatusColor = $isActive ? 'text-emerald-700' : 'text-slate-500';
+                        $progDotColor = $isActive ? 'bg-emerald-600' : 'bg-slate-400';
+                        $totalApps = (int)($program['stats_total'] ?? 0);
+                        ?>
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-4 px-5">
+                                <div class="flex items-start gap-3">
+                                    <span class="mt-0.5 text-slate-400 w-4 text-center shrink-0">
+                                        <i class="fas fa-<?php echo htmlspecialchars($program['icon'] ?? 'folder'); ?> text-xs"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-900">
+                                            <?php echo htmlspecialchars($program['name'] ?? ''); ?>
+                                        </div>
+                                        <?php if (!empty($program['description'])): ?>
+                                            <div class="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                                                <?php echo htmlspecialchars($program['description']); ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-4 px-5 whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-semibold <?php echo $progStatusColor; ?>">
+                                    <span class="h-1.5 w-1.5 rounded-full <?php echo $progDotColor; ?>"></span>
+                                    <?php echo htmlspecialchars(ucfirst($program['status'] ?? 'active')); ?>
+                                </span>
+                            </td>
+                            <td class="py-4 px-5 whitespace-nowrap">
+                                <a href="<?php echo base_url('admin/requests?type=' . urlencode($program['name'])); ?>"
+                                   class="text-xs font-semibold text-slate-700 hover:text-[#b91c1c] hover:underline tabular-nums">
+                                    <?php echo number_format($totalApps); ?>
+                                </a>
+                            </td>
+                            <td class="py-4 px-5 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-3">
+                                    <a href="<?php echo base_url('admin/programs/edit?id=' . (int)$program['id']); ?>"
+                                       class="text-xs font-semibold text-slate-700 hover:text-[#b91c1c] hover:underline">
+                                        Edit
+                                    </a>
+                                    <form method="POST" action="<?php echo base_url('admin/programs/delete'); ?>" class="inline"
+                                          data-confirm="This program and its settings will be removed. Applications already received are not deleted."
+                                          data-confirm-title="Delete this program?"
+                                          data-confirm-button="Yes, delete program"
+                                          data-confirm-tone="danger">
+                                        <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
+                                        <input type="hidden" name="id" value="<?php echo (int)$program['id']; ?>">
+                                        <button type="submit"
+                                                class="text-xs font-semibold text-slate-400 hover:text-[#b91c1c] transition-colors">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
     <?php else: ?>
-        <div class="col-span-full text-center py-14 rounded-2xl border border-dashed border-gray-200 bg-white">
-            <i class="fas fa-inbox text-4xl text-gray-300 mb-4 block"></i>
-            <p class="text-gray-500 mb-4">No programs created yet</p>
-            <button type="button" onclick="openAddProgramModal()" class="text-rose-600 hover:text-red-700 font-semibold">
-                Create the first program →
-            </button>
+        <div class="p-6">
+            <div class="max-w-md">
+                <p class="text-sm font-semibold text-slate-900">No programs created yet</p>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Add an assistance program so residents can apply through the public portal.
+                </p>
+                <div class="mt-4">
+                    <button type="button" onclick="openAddProgramModal()"
+                            class="inline-flex items-center gap-2 px-3.5 py-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white rounded-lg text-xs font-semibold transition-colors">
+                        <i class="fas fa-plus text-[11px]"></i>
+                        <span>Add program</span>
+                    </button>
+                </div>
+            </div>
         </div>
     <?php endif; ?>
-</div>
+</section>
 
-<div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-    <h3 class="text-base font-semibold text-gray-900 mb-4">Main assistance types</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-        <?php
-        $systemPrograms = [
-            ['name' => 'Educational', 'icon' => 'book', 'desc' => 'School assistance & scholarships'],
-            ['name' => 'Medical', 'icon' => 'heartbeat', 'desc' => 'Health & medical support'],
-            ['name' => 'Burial', 'icon' => 'cross', 'desc' => 'Funeral assistance'],
-            ['name' => 'Employment', 'icon' => 'briefcase', 'desc' => 'Job placement & training'],
-            ['name' => 'Transportation', 'icon' => 'bus', 'desc' => 'Travel assistance'],
-        ];
-        foreach ($systemPrograms as $prog):
-        ?>
-        <div class="rounded-xl border border-gray-100 bg-gray-50/80 p-4 text-center hover:border-rose-100 hover:bg-white transition">
-            <div class="text-2xl mb-2 text-rose-600">
-                <i class="fas fa-<?php echo $prog['icon']; ?>"></i>
-            </div>
-            <p class="font-semibold text-gray-900 text-sm mb-1"><?php echo $prog['name']; ?></p>
-            <p class="text-xs text-gray-500"><?php echo $prog['desc']; ?></p>
-        </div>
-        <?php endforeach; ?>
-    </div>
-</div>
-
-<div id="programModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 overflow-y-auto">
-    <div class="bg-white rounded-2xl border border-gray-200 shadow-xl max-w-md w-full my-8">
-        <div class="p-5 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white">
-            <h2 class="text-lg font-semibold text-gray-900">Add Program</h2>
-            <button type="button" onclick="closeModal()" class="p-2 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-900">
-                <i class="fas fa-times text-lg"></i>
+<!-- Add Program Modal -->
+<div id="programModal" class="hidden fixed inset-0 bg-slate-900/50 flex items-center justify-center z-[100] p-4 overflow-y-auto">
+    <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full my-8 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between sticky top-0 bg-white">
+            <h2 class="text-sm font-bold text-slate-900">Add program</h2>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors">
+                <i class="fas fa-times text-sm"></i>
             </button>
         </div>
-        <form method="POST" action="<?php echo base_url('admin/programs/create'); ?>" class="p-5 space-y-4">
+        <form method="POST" action="<?php echo base_url('admin/programs/create'); ?>">
             <input type="hidden" name="csrf_token" value="<?php echo generate_csrf_token(); ?>">
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Program name</label>
-                <input type="text" name="name" required placeholder="E.g., Scholarship Program" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-500/20 outline-none">
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Program name</label>
+                    <input type="text" name="name" required placeholder="E.g., Scholarship Program"
+                           class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+                    <textarea name="description" placeholder="Describe the program…" rows="3"
+                              class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 outline-none transition-all"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Icon (Font Awesome name)</label>
+                    <input type="text" name="icon" placeholder="book, heart, bus…"
+                           class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                    <select name="status"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#b91c1c] focus:ring-3 focus:ring-red-600/10 outline-none transition-all">
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
             </div>
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Description</label>
-                <textarea name="description" placeholder="Describe the program…" rows="3" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-500/20 outline-none"></textarea>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Category</label>
-                <input type="text" name="category" placeholder="E.g., Education" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-500/20 outline-none">
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Icon (Font Awesome name)</label>
-                <input type="text" name="icon" placeholder="book, heart, bus…" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-500/20 outline-none">
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Status</label>
-                <select name="status" class="w-full rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-900 focus:border-rose-300 focus:ring-2 focus:ring-rose-500/20 outline-none">
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                </select>
-            </div>
-            <div class="flex gap-3 pt-2">
-                <button type="button" onclick="closeModal()" class="flex-1 rounded-xl border border-gray-200 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-                <button type="submit" class="flex-1 rounded-xl bg-gray-900 py-2.5 text-sm font-semibold text-white hover:bg-gray-800">Create Program</button>
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeModal()"
+                        class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="px-4 py-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white rounded-lg text-xs font-semibold transition-colors">
+                    Create program
+                </button>
             </div>
         </form>
     </div>
@@ -155,12 +184,10 @@ function closeModal() {
     document.getElementById('programModal').classList.add('hidden');
 }
 
-// Close modal when clicking outside
 document.getElementById('programModal').addEventListener('click', function(e) {
     if (e.target === this) closeModal();
 });
 
-// Close modal on Escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeModal();

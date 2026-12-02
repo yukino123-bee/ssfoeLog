@@ -81,12 +81,14 @@
     <link rel="stylesheet" href="<?php echo asset_url('css/ui-polish.css'); ?>">
 </head>
 <body class="<?php echo $body_class ?? 'bg-slate-50 font-sans text-optimum-dark selection:bg-rose-500/10 selection:text-rose-600'; ?>">
+    <?php if (empty($hide_bg_accents)): ?>
     <!-- Background Accents -->
     <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
         <div class="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] rounded-full bg-rose-500/5 blur-[120px] animate-float"></div>
         <div class="absolute top-[20%] -right-[5%] w-[30%] h-[30%] rounded-full bg-blue-500/5 blur-[100px] animate-float" style="animation-delay: -2s;"></div>
         <div class="absolute -bottom-[10%] left-[20%] w-[35%] h-[35%] rounded-full bg-emerald-500/5 blur-[110px] animate-float" style="animation-delay: -4s;"></div>
     </div>
+    <?php endif; ?>
 
     <?php include APP_PATH . '/views/components/dialog.php'; ?>
 

@@ -165,6 +165,146 @@ function pdf_classify_file(string $path): ?array {
     return null;
 }
 
+/**
+ * Attempt to reduce an uploaded file in-place so its size is at most $maxBytes.
+ * Supports images (via GD), Word .docx files (re-compressing embedded media), and PDFs (via Ghostscript if installed).
+ * Updates $classified['ext'] if an image is re-encoded as JPEG.
+ */
+function pdf_reduce_file_to_limit(string $path, array &$classified, int $maxBytes): bool {
+    if (!is_file($path)) {
+        return false;
+    }
+    $currentSize = @filesize($path);
+    if ($currentSize !== false && $currentSize <= $maxBytes) {
+        return true;
+    }
+
+    $kind = (string) ($classified['kind'] ?? '');
+
+    if ($kind === 'image' && function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $raw = @file_get_contents($path);
+        if ($raw === false) {
+            return false;
+        }
+        $src = @imagecreatefromstring($raw);
+        if (!$src) {
+            return false;
+        }
+        $origW = imagesx($src);
+        $origH = imagesy($src);
+        $tmp = $path . '.reduce.jpg';
+
+        $attempts = [
+            [2200, 82],
+            [1800, 72],
+            [1400, 62],
+            [1100, 52],
+            [900, 42],
+        ];
+        foreach ($attempts as [$maxDim, $quality]) {
+            $scale = min(1.0, $maxDim / max(1, max($origW, $origH)));
+            $newW = max(1, (int) round($origW * $scale));
+            $newH = max(1, (int) round($origH * $scale));
+
+            $dst = imagecreatetruecolor($newW, $newH);
+            if (!$dst) {
+                continue;
+            }
+            $white = imagecolorallocate($dst, 255, 255, 255);
+            imagefilledrectangle($dst, 0, 0, $newW, $newH, $white);
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+            $saved = @imagejpeg($dst, $tmp, $quality);
+            imagedestroy($dst);
+
+            if ($saved && is_file($tmp) && filesize($tmp) <= $maxBytes) {
+                imagedestroy($src);
+                @rename($tmp, $path);
+                $classified['ext'] = 'jpg';
+                return true;
+            }
+        }
+        @unlink($tmp);
+        imagedestroy($src);
+        return false;
+    }
+
+    if ($kind === 'docx' && class_exists('ZipArchive') && function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $zip = new ZipArchive();
+        if ($zip->open($path) === true) {
+            $changed = false;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = $zip->getNameIndex($i);
+                if (!is_string($name) || strpos($name, 'word/media/') !== 0) {
+                    continue;
+                }
+                $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'bmp'], true)) {
+                    continue;
+                }
+                $blob = $zip->getFromIndex($i);
+                if ($blob === false || strlen($blob) < 150000) {
+                    continue;
+                }
+                $img = @imagecreatefromstring($blob);
+                if (!$img) {
+                    continue;
+                }
+                $w = imagesx($img);
+                $h = imagesy($img);
+                $scale = min(1.0, 1400 / max(1, max($w, $h)));
+                $nw = max(1, (int) round($w * $scale));
+                $nh = max(1, (int) round($h * $scale));
+                $dst = imagecreatetruecolor($nw, $nh);
+                if ($dst) {
+                    $white = imagecolorallocate($dst, 255, 255, 255);
+                    imagefilledrectangle($dst, 0, 0, $nw, $nh, $white);
+                    imagecopyresampled($dst, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                    ob_start();
+                    if ($ext === 'png') {
+                        imagepng($dst, null, 9);
+                    } else {
+                        imagejpeg($dst, null, 65);
+                    }
+                    $newBlob = ob_get_clean();
+                    imagedestroy($dst);
+                    if (is_string($newBlob) && strlen($newBlob) > 0 && strlen($newBlob) < strlen($blob)) {
+                        $zip->addFromString($name, $newBlob);
+                        $changed = true;
+                    }
+                }
+                imagedestroy($img);
+            }
+            $zip->close();
+            clearstatcache(true, $path);
+            if ($changed && filesize($path) <= $maxBytes) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if ($kind === 'pdf' && function_exists('pdf_find_binary')) {
+        $gs = pdf_find_binary(['gswin64c', 'gswin32c', 'gs'], 'GS_BIN');
+        if ($gs !== null) {
+            $tmp = $path . '.reduce.pdf';
+            foreach (['/ebook', '/screen'] as $preset) {
+                $cmd = escapeshellarg($gs)
+                    . ' -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=' . $preset
+                    . ' -dNOPAUSE -dQUIET -dBATCH -sOutputFile=' . escapeshellarg($tmp)
+                    . ' ' . escapeshellarg($path);
+                @exec($cmd, $out, $code);
+                if ($code === 0 && is_file($tmp) && filesize($tmp) > 0 && filesize($tmp) <= $maxBytes) {
+                    @rename($tmp, $path);
+                    return true;
+                }
+                @unlink($tmp);
+            }
+        }
+    }
+
+    return false;
+}
+
 // ---------------------------------------------------------------------------
 // External tools (optional)
 // ---------------------------------------------------------------------------
