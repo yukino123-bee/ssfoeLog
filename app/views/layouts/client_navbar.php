@@ -127,33 +127,37 @@
 </nav>
 
 <!-- Bottom Navigation for Mobile -->
-<div class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-[100] flex justify-around items-center h-16 pb-safe shadow-[0_-1px_10px_rgba(0,0,0,0.05)]">
+<?php
+$mobileUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$isHomeActive = ($mobileUri === '/' || $mobileUri === '/client' || $mobileUri === '/client/');
+$isTrackActive = str_starts_with($mobileUri, '/client/track');
+$isDetailsActive = str_starts_with($mobileUri, '/client/details');
+?>
+<nav aria-label="Mobile navigation" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200/80 z-[100] grid grid-cols-4 items-center h-16 pb-safe shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
     <!-- Home -->
-    <a href="<?php echo base_url('client'); ?>" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-optimum-red transition-colors">
-        <i class="fas fa-home text-lg"></i>
-        <span class="text-[10px] mt-0.5 font-bold">Home</span>
+    <a href="<?php echo base_url('client'); ?>" class="flex flex-col items-center justify-center h-full gap-1 transition-colors <?php echo $isHomeActive ? 'text-optimum-red' : 'text-slate-500 hover:text-optimum-red'; ?>">
+        <i class="fas fa-home text-[18px]"></i>
+        <span class="text-[11px] leading-none font-bold">Home</span>
     </a>
-    
+
     <!-- Track -->
-    <a href="<?php echo base_url('client/track'); ?>" class="flex flex-col items-center justify-center w-full h-full relative">
-        <div class="w-14 h-14 bg-optimum-red rounded-full flex items-center justify-center text-white shadow-lg border-4 border-white -mt-6 hover:scale-105 transition-transform">
-            <i class="fas fa-search text-lg"></i>
-        </div>
-        <span class="text-[10px] mt-0.5 font-bold text-gray-400">Track</span>
+    <a href="<?php echo base_url('client/track'); ?>" class="flex flex-col items-center justify-center h-full gap-1 transition-colors <?php echo $isTrackActive ? 'text-optimum-red' : 'text-slate-500 hover:text-optimum-red'; ?>">
+        <i class="fas fa-search text-[18px]"></i>
+        <span class="text-[11px] leading-none font-bold">Track</span>
     </a>
-    
+
     <!-- View Details -->
-    <a href="<?php echo base_url('client/details'); ?>" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-optimum-red transition-colors">
-        <i class="fas fa-file-alt text-lg"></i>
-        <span class="text-[10px] mt-0.5 font-bold">Details</span>
+    <a href="<?php echo base_url('client/details'); ?>" class="flex flex-col items-center justify-center h-full gap-1 transition-colors <?php echo $isDetailsActive ? 'text-optimum-red' : 'text-slate-500 hover:text-optimum-red'; ?>">
+        <i class="fas fa-file-alt text-[18px]"></i>
+        <span class="text-[11px] leading-none font-bold">Details</span>
     </a>
 
     <!-- Menu -->
-    <button id="client-mobile-toggle" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-optimum-red transition-colors">
-        <i class="fas fa-bars text-lg"></i>
-        <span class="text-[10px] mt-0.5 font-bold">Menu</span>
+    <button type="button" id="client-mobile-toggle" class="flex flex-col items-center justify-center h-full gap-1 text-slate-500 hover:text-optimum-red transition-colors">
+        <i class="fas fa-bars text-[18px]"></i>
+        <span class="text-[11px] leading-none font-bold">Menu</span>
     </button>
-</div>
+</nav>
 
 <!-- Mobile Menu Overlay -->
 <div id="mobile-menu-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] hidden transition-opacity duration-300 opacity-0"></div>

@@ -1,7 +1,7 @@
 <?php
 
 $title = "Communifund Assistance System - Better Support for Every Community";
-$body_class = "font-sans selection:bg-brand-red-500/10 min-h-screen flex flex-col relative";
+$body_class = "font-sans selection:bg-brand-red-500/10 min-h-screen flex flex-col relative overflow-x-hidden";
 require_once APP_PATH . '/views/layouts/header.php';
 
 ?>
@@ -45,12 +45,12 @@ require_once APP_PATH . '/views/layouts/header.php';
                 </svg>
             </div>
 
-            <div class="max-w-7xl mx-auto px-8 w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10 py-20">
+            <div class="max-w-7xl mx-auto px-5 sm:px-8 w-full grid grid-cols-1 lg:grid-cols-2 gap-12 items-center relative z-10 py-14 sm:py-20">
                 <!-- Left Column: Text Content -->
-                <div class="space-y-10">
+                <div class="space-y-8 sm:space-y-10 min-w-0">
                     <div class="w-16 h-1 bg-optimum-red"></div>
                     <div class="space-y-2">
-                        <h1 class="text-6xl md:text-8xl font-black text-optimum-dark leading-[0.85] tracking-tighter uppercase">
+                        <h1 class="text-4xl sm:text-6xl md:text-8xl font-black text-optimum-dark leading-[0.9] tracking-tighter uppercase">
                             <span class="block text-transparent mb-2" style="-webkit-text-stroke: 1px #111111;">Better</span>
                             <span class="block">Support</span>
                             <span class="block text-optimum-red">Every Community</span>
